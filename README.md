@@ -2,6 +2,14 @@
 
 ## Media Asset Approval Storage and Integration Manager
 
+Group Members:
+
+Acejo, Kharl Kim
+Cabusao, Anthony carl
+Cortez, Jerlyn Jyd
+Dacay, Axcel
+Grueso, Angel Mae
+
 MAASIM is a Laravel application for a media agency to organize client artwork, review submissions, control brand access, and distribute approved files through a web interface and a token-protected API.
 
 This project continues the group's existing Laravel, Breeze, Sanctum, Blade, and Tailwind foundation. It adds the working media workflow, administration pages, private file handling, version management, reports, API, demo data, and automated tests.
@@ -20,26 +28,6 @@ This project continues the group's existing Laravel, Breeze, Sanctum, Blade, and
 - PHPUnit tests for business rules and access boundaries.
 
 The downloadable package includes PHP dependencies in **vendor/** and compiled frontend assets in **public/build/**. Composer and Node are needed when rebuilding dependencies or frontend source, rather than for the initial run of the prepared package.
-
-## Requirements
-
-- **PHP 8.4.1 or newer. PHP 8.5 was used for validation.**
-- Common Laravel PHP extensions, including ctype, curl, DOM/XML, fileinfo, mbstring, OpenSSL, PDO, and tokenizer.
-- **pdo_pgsql** for the Supabase PostgreSQL connection.
-- A Supabase project, its database connection details, and an Internet connection.
-- **pdo_sqlite** for the isolated automated tests or the optional offline demonstration.
-- A current browser.
-
-XAMPP, a local MySQL service, Composer, and Node are not needed to run the prepared package when compatible PHP and its extensions are already installed. Composer and Node are used when changing dependencies or rebuilding the frontend.
-
-Check the PHP executable used by your terminal:
-
-~~~bash
-php -v
-php -m
-~~~
-
-The original dependency lock includes Symfony 8.1 packages that require PHP 8.4.1 or newer. If several PHP installations exist, use the compatible executable in your terminal. Enable **pdo_pgsql** in that PHP installation, not in a different installation's configuration.
 
 ## Set up with Supabase
 
