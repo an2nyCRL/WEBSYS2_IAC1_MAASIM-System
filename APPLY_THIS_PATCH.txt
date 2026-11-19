@@ -1,0 +1,28 @@
+MAASIM Seeder Optimization Patch
+================================
+
+This patch updates your current MAASIM project WITHOUT changing its .env or Supabase project.
+
+1. Stop any old seeding command (Ctrl+C).
+2. Back up your existing maasim folder.
+3. Extract the patch contents INTO your existing maasim folder, preserving the folder layout:
+   database/seeders/DatabaseSeeder.php
+   database/factories/AssetActivityFactory.php
+   tests/Feature/DemoSeederTest.php
+   README.md
+   Replace the existing files when prompted.
+4. Your Supabase tables already exist, so do NOT recreate the Supabase project.
+5. Open a terminal in maasim and run:
+
+   php artisan db:seed --force
+
+6. Wait for 'MAASIM demo ready' and the prompt to return. Then run:
+
+   php serve.php
+
+Expected saved models: 50 users, 10 clients, 20 brands, 100 projects, 300 assets,
+320 versions, 620 activity entries, 40 tags = 1460 model records.
+
+If the command errors, send the actual terminal message; do not run concurrent seeders.
+The original uploaded media files still use local Laravel storage and are not shared
+across groupmates' laptops just by connecting to the same Supabase database.
