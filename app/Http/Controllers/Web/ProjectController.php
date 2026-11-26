@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Enums\Role;
+use App\Http\Controllers\Controller;
+use App\Models\Brand;
+use App\Models\Client;
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class ProjectController extends Controller
+{
+    public function index(Request $request): View
+    {
+        Gate::authorize('manage-projects');
+        $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
+        $user = $request->user();
+        $projects = Project::query()->visibleTo($user)->with(['client', 'brand', 'accountManager', 'designers'])->withCount('assets')->orderByDesc('id')->paginate(12);
+        $clients = $user->can('create', Project::class)
+            ? Client::query()->orderBy('name')->get()
+            : collect();
+        $brands = $clients->isNotEmpty()
+            ? Brand::query()->whereIn('client_id', $clients->modelKeys())->with('client')->orderBy('name')->get()
+            : collect();
+        $designers = User::query()->where('role', Role::LeadDesigner->value)->where('is_active', true)->orderBy('name')->get();
+        $accountManagers = $user->isAdmin()
+            ? User::query()->where('role', Role::AccountManager->value)->where('is_active', true)->orderBy('name')->get()
+            : collect();
+
+        return view('projects.index', compact('projects', 'clients', 'brands', 'designers', 'accountManagers'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', Project::class);
+        $data = $request->validate($this->rules($request));
+        $client = Client::query()->visibleTo($request->user())->findOrFail($data['client_id']);
+        Gate::authorize('update', $client);
+        DB::transaction(function () use ($request, $data, $client) {
+            $defaultManagerId = ($client->account_manager_id !== null && User::query()
+                ->where('role', Role::AccountManager->value)
+                ->where('is_active', true)
+                ->whereKey($client->account_manager_id)
+                ->exists())
+                ? $client->account_manager_id
+                : null;
+
+            $managerId = $request->user()->isAdmin()
+                ? ($data['account_manager_id'] ?? $defaultManagerId)
+                : $request->user()->id;
+            $managerId = $this->lockActiveManager($managerId);
+            $lockedClient = Client::query()->lockForUpdate()->findOrFail($client->id);
+            Gate::authorize('update', $lockedClient);
+            $project = Project::create(collect($data)->only(['client_id', 'brand_id', 'name', 'description'])->all() + [
+                'account_manager_id' => $managerId,
+            ]);
+            $project->designers()->sync($data['designer_ids'] ?? []);
+        });
+
+        return redirect()->route('projects.index')->with('success', 'Project created and assignments saved.');
+    }
+
+    public function update(Request $request, Project $project): RedirectResponse
+    {
+        Gate::authorize('update', $project);
+        $data = $request->validate($this->rules($request, $project));
+        DB::transaction(function () use ($request, $project, $data) {
+            $changes = collect($data)->only(['name', 'description'])->all();
+            if ($request->user()->isAdmin() && array_key_exists('account_manager_id', $data)) {
+                $changes['account_manager_id'] = $this->lockActiveManager($data['account_manager_id']);
+            }
+            $locked = Project::query()->lockForUpdate()->findOrFail($project->id);
+            Gate::authorize('update', $locked);
+            $locked->update($changes);
+            $locked->designers()->sync($data['designer_ids'] ?? []);
+        });
+
+        return redirect()->route('projects.index')->with('success', 'Project details and assignments updated.');
+    }
+
+    private function rules(Request $request, ?Project $project = null): array
+    {
+        return [
+            'client_id' => $project ? ['required', 'integer', Rule::in([$project->client_id])] : ['required', 'integer', 'exists:clients,id'],
+            'brand_id' => $project ? ['required', 'integer', Rule::in([$project->brand_id])] : ['required', 'integer', Rule::exists('brands', 'id')->where('client_id', $request->integer('client_id'))],
+            'name' => ['required', 'string', 'max:180'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'account_manager_id' => $request->user()->isAdmin()
+                ? ['sometimes', 'nullable', 'integer', Rule::exists('users', 'id')->where('role', Role::AccountManager->value)->where('is_active', true)]
+                : ['prohibited'],
+            'designer_ids' => ['sometimes', 'array', 'max:50'],
+            'designer_ids.*' => ['integer', 'distinct', Rule::exists('users', 'id')->where('role', Role::LeadDesigner->value)->where('is_active', true)],
+        ];
+    }
+
+    private function lockActiveManager(?int $managerId): ?int
+    {
+        if ($managerId !== null && ! User::query()->where('role', Role::AccountManager->value)->where('is_active', true)->whereKey($managerId)->lockForUpdate()->first()) {
+            throw ValidationException::withMessages(['account_manager_id' => 'Choose an active account manager.']);
+        }
+
+        return $managerId;
+    }
+}

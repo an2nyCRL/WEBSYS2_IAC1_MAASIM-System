@@ -1,0 +1,107 @@
+[
+  {
+    "filename": "northstar-identity.png",
+    "title": "North Star",
+    "brand": "Northstar Studio",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "verdant-campaign.png",
+    "title": "Grow With Intent.",
+    "brand": "Verdant Botanics",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "signal-launch.png",
+    "title": "Make Some Noise.",
+    "brand": "Signal Audio",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "slow-mornings.png",
+    "title": "Slow Mornings",
+    "brand": "Daybreak Coffee",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "summer-motion.png",
+    "title": "Summer In Motion",
+    "brand": "Coastline Collective",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "after-hours.png",
+    "title": "After Hours",
+    "brand": "Nightshift Labs",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "everyday-brand.png",
+    "title": "A Better Everyday",
+    "brand": "Everyday Goods",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "made-to-move.png",
+    "title": "Made To Move.",
+    "brand": "Forma Athletics",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "field-notes.png",
+    "title": "Field Notes",
+    "brand": "Arc & Field",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "new-perspective.png",
+    "title": "A New Perspective",
+    "brand": "Vista Creative",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "open-season.png",
+    "title": "Open Season",
+    "brand": "Common Ground",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "good-taste.png",
+    "title": "Good Taste.",
+    "brand": "Hearth & Table",
+    "file_type": "image",
+    "mime_type": "image/png"
+  },
+  {
+    "filename": "northstar-brand-guide.pdf",
+    "title": "Northstar Studio Brand Essentials",
+    "brand": "Northstar Studio",
+    "file_type": "pdf",
+    "mime_type": "application/pdf"
+  },
+  {
+    "filename": "campaign-usage-guide.pdf",
+    "title": "Common Ground Campaign Usage Guide",
+    "brand": "Common Ground",
+    "file_type": "pdf",
+    "mime_type": "application/pdf"
+  },
+  {
+    "filename": "summer-motion-teaser.mp4",
+    "title": "Summer in Motion Teaser",
+    "brand": "Coastline Collective",
+    "file_type": "video",
+    "mime_type": "video/mp4"
+  }
+]

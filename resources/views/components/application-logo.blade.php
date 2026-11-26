@@ -1,0 +1,1 @@
+<svg {{ $attributes->merge(['viewBox' => '0 0 32 32', 'fill' => 'none', 'aria-hidden' => 'true']) }} xmlns="http://www.w3.org/2000/svg"><path d="M5 24V11a5 5 0 0 1 10 0v13 M15 24V11a5 5 0 0 1 10 0v13" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="26" r="2" fill="currentColor"/></svg>
