@@ -33,6 +33,7 @@ class AssetController extends Controller
             'project_id' => ['nullable', 'integer', 'min:1'],
             'tag_id' => ['nullable', 'integer', 'min:1'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'title', 'title_desc'])],
             'status' => [Rule::excludeIf($user->isClientRep()), 'nullable', Rule::in(['draft', 'pending', 'approved', 'rejected', 'expired', 'archived'])],
             'type' => ['nullable', Rule::in(['image', 'video', 'document', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'pdf', 'mp4', 'mov'])],
         ]);
@@ -78,7 +79,13 @@ class AssetController extends Controller
                 };
             });
         }
-        $assets = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate(12)->appends($filters);
+        match ($filters['sort'] ?? 'newest') {
+            'oldest' => $query->orderBy('updated_at')->orderBy('id'),
+            'title' => $query->orderBy('title')->orderBy('id'),
+            'title_desc' => $query->orderByDesc('title')->orderByDesc('id'),
+            default => $query->orderByDesc('updated_at')->orderByDesc('id'),
+        };
+        $assets = $query->paginate(12)->appends($filters);
         $clients = Client::query()->visibleTo($user)->orderBy('name')->get();
         $brands = Brand::query()->visibleTo($user)->orderBy('name')->get();
         $projects = Project::query()->visibleTo($user)->orderBy('name')->get();

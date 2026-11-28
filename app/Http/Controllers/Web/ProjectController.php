@@ -25,7 +25,10 @@ class ProjectController extends Controller
         $user = $request->user();
         $projects = Project::query()->visibleTo($user)->with(['client', 'brand', 'accountManager', 'designers'])->withCount('assets')->orderByDesc('id')->paginate(12);
         $clients = $user->can('create', Project::class)
-            ? Client::query()->orderBy('name')->get()
+            ? Client::query()
+                ->when(! $user->isAdmin(), fn ($query) => $query->where('account_manager_id', $user->id))
+                ->orderBy('name')
+                ->get()
             : collect();
         $brands = $clients->isNotEmpty()
             ? Brand::query()->whereIn('client_id', $clients->modelKeys())->with('client')->orderBy('name')->get()
@@ -54,7 +57,7 @@ class ProjectController extends Controller
                 : null;
 
             $managerId = $request->user()->isAdmin()
-                ? ($data['account_manager_id'] ?? $defaultManagerId)
+                ? (array_key_exists('account_manager_id', $data) ? $data['account_manager_id'] : $defaultManagerId)
                 : $request->user()->id;
             $managerId = $this->lockActiveManager($managerId);
             $lockedClient = Client::query()->lockForUpdate()->findOrFail($client->id);

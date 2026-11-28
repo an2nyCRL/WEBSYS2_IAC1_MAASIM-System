@@ -20,7 +20,7 @@ class ProjectPolicy
 
     public function create(User $user): bool
     {
-        return $user->is_active && $user->isAdmin();
+        return $user->is_active && ($user->isAdmin() || $user->isAccountManager());
     }
 
     public function update(User $user, Project $project): bool

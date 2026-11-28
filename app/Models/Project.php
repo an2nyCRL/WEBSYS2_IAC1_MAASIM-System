@@ -49,11 +49,7 @@ class Project extends Model
 
         return match ($user->role) {
             Role::Admin => $query,
-            Role::AccountManager => $query->where(fn (Builder $projects) => $projects
-                ->where('projects.account_manager_id', $user->id)
-                ->orWhere(fn (Builder $fallback) => $fallback
-                    ->whereNull('projects.account_manager_id')
-                    ->whereHas('client', fn (Builder $clients) => $clients->where('clients.account_manager_id', $user->id)))),
+            Role::AccountManager => $query->where('projects.account_manager_id', $user->id),
             Role::LeadDesigner => $query->whereHas('designers', fn (Builder $designers) => $designers->whereKey($user->id)),
             Role::ClientRep, Role::ApiDeveloper => $query->whereHas('brand.users', fn (Builder $users) => $users->whereKey($user->id)),
             default => $query->whereRaw('1 = 0'),
