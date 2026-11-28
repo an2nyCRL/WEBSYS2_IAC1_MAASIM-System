@@ -335,6 +335,13 @@ The existing migrations are retained. The governance/version migration introduce
 
 When upgrading the original starter database, use Projects to assign account managers; the original data did not contain those assignments. The original uploaded archive also contained placeholder media records without their actual file binaries. An upgrade preserves those records but cannot recover files that were never supplied. A fresh demonstration installation includes the real sample media described above.
 
+## Project documentation
+
+- **docs/DATABASE.md**: entity-relationship diagram, the Many-to-Many and Has-Many-Through relationships, and asset visibility by role.
+- **CONTRIBUTING.md**: branch, commit, and testing workflow for group members.
+- **CHANGELOG.md**: what has been added or changed.
+- **.github/workflows/tests.yml**: GitHub Actions builds the assets and runs the test suite on every push and pull request.
+
 ## Tests and development
 
 Run the automated suite:
