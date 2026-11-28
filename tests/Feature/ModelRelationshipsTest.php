@@ -52,4 +52,20 @@ class ModelRelationshipsTest extends TestCase
         $this->assertSame([$allowed->id], Asset::visibleTo($representative)->pluck('id')->all());
         $this->assertFalse(Asset::visibleTo($representative)->whereKey($hidden)->exists());
     }
+
+    public function test_client_assets_are_reached_through_all_of_the_clients_projects(): void
+    {
+        $client = Client::factory()->create();
+        $firstProject = Project::factory()->for($client)->create();
+        $secondProject = Project::factory()->for($client)->create();
+        $first = Asset::factory()->for($firstProject)->for($client)->create();
+        $second = Asset::factory()->for($secondProject)->for($client)->create();
+        $unrelated = Asset::factory()->create();
+
+        $ids = $client->assets()->pluck('assets.id')->all();
+        sort($ids);
+
+        $this->assertSame([$first->id, $second->id], $ids);
+        $this->assertNotContains($unrelated->id, $ids);
+    }
 }
