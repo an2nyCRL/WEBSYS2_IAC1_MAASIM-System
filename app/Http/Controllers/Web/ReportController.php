@@ -14,10 +14,53 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
     public function index(Request $request): View
+    {
+        return view('reports.index', $this->report($request));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $report = $this->report($request);
+        $filename = 'maasim-report-'.$report['from']->toDateString().'-to-'.$report['to']->toDateString().'.csv';
+
+        return response()->streamDownload(function () use ($report): void {
+            $out = fopen('php://output', 'w');
+            $write = fn (array $row) => fputcsv($out, $row, ',', '"', '');
+
+            $write(['Section', 'Name', 'Assets']);
+            $write(['Summary', 'Assets created', $report['stats']['total']]);
+            $write(['Summary', 'Ready to share', $report['stats']['approved']]);
+            $write(['Summary', 'Awaiting review', $report['stats']['pending']]);
+            $write(['Summary', 'Usage expired', $report['stats']['expired']]);
+            $write(['Summary', 'Recorded downloads', $report['stats']['downloads']]);
+
+            foreach (['Client' => 'byClient', 'Designer' => 'byDesigner', 'Project' => 'byProject'] as $section => $key) {
+                foreach ($report[$key] as $row) {
+                    $write([$section, $this->safeCell($row->label), $row->total]);
+                }
+            }
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    /**
+     * Prefix cells that a spreadsheet could interpret as a formula.
+     */
+    private function safeCell(string $value): string
+    {
+        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+    }
+
+    private function report(Request $request): array
     {
         Gate::authorize('view-reports');
         $data = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']]);
@@ -42,6 +85,6 @@ class ReportController extends Controller
         $byDesigner = User::query()->whereHas('assets', $assetFilter)->withCount(['assets as total' => $assetFilter])->orderByDesc('total')->orderBy('name')->limit(10)->get()->map($asBar);
         $byProject = Project::query()->visibleTo($user)->withCount(['assets as total' => $assetFilter])->orderByDesc('total')->orderBy('name')->limit(10)->get()->map($asBar);
 
-        return view('reports.index', compact('stats', 'byClient', 'byDesigner', 'byProject', 'from', 'to'));
+        return compact('stats', 'byClient', 'byDesigner', 'byProject', 'from', 'to');
     }
 }
