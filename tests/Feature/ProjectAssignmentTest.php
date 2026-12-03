@@ -157,14 +157,14 @@ class ProjectAssignmentTest extends TestCase
         $this->assertTrue(Gate::forUser($manager)->allows('view', $project->brand));
         $this->assertFalse(Gate::forUser($manager)->allows('update', $project->client));
         $this->assertFalse(Gate::forUser($manager)->allows('update', $project->brand));
-        $this->assertTrue(Gate::forUser($manager)->allows('update', $project));
+        $this->assertFalse(Gate::forUser($manager)->allows('update', $project));
         $this->actingAs($manager)->get('/projects')->assertOk()->assertViewHas('clients', fn ($clients) => $clients->isEmpty());
         $this->get('/brands')->assertOk()->assertViewHas('clients', fn ($clients) => $clients->isEmpty());
         $this->post('/projects', $this->projectPayload($project))->assertForbidden();
         $this->assertDatabaseCount('projects', 1);
     }
 
-    public function test_manager_creating_a_project_for_their_primary_client_is_assigned_automatically(): void
+    public function test_managers_cannot_create_projects_even_for_their_primary_client(): void
     {
         $brand = Brand::factory()->create();
         $manager = $brand->client->accountManager;
@@ -173,9 +173,9 @@ class ProjectAssignmentTest extends TestCase
             'name' => 'Manager-created campaign',
             'client_id' => $brand->client_id,
             'brand_id' => $brand->id,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('projects.index'));
+        ])->assertForbidden();
 
-        $this->assertDatabaseHas('projects', ['name' => 'Manager-created campaign', 'account_manager_id' => $manager->id]);
+        $this->assertDatabaseMissing('projects', ['name' => 'Manager-created campaign']);
     }
 
     public function test_a_manager_cannot_reassign_a_project_or_take_over_another_managers_project(): void
@@ -186,7 +186,7 @@ class ProjectAssignmentTest extends TestCase
 
         $this->actingAs($manager)->patch('/projects/'.$project->id, $this->projectPayload($project) + [
             'account_manager_id' => $otherManager->id,
-        ])->assertSessionHasErrors('account_manager_id');
+        ])->assertForbidden();
         $this->assertSame($manager->id, $project->fresh()->account_manager_id);
         $this->actingAs($otherManager)->patch('/projects/'.$project->id, $this->projectPayload($project))->assertForbidden();
         $this->assertSame($manager->id, $project->fresh()->account_manager_id);
@@ -199,7 +199,7 @@ class ProjectAssignmentTest extends TestCase
 
         $this->actingAs($manager)->patch('/projects/'.$project->id, $this->projectPayload($project) + [
             'account_manager_id' => '',
-        ])->assertSessionHasNoErrors()->assertRedirect(route('projects.index'));
+        ])->assertForbidden();
 
         $this->assertSame($manager->id, $project->fresh()->account_manager_id);
     }

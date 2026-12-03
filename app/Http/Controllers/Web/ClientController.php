@@ -22,7 +22,7 @@ class ClientController extends Controller
         $clients = Client::query()->visibleTo($user)->with('accountManager')->withCount([
             'brands' => fn ($query) => $query->visibleTo($user),
             'projects' => fn ($query) => $query->visibleTo($user),
-            'assets' => fn ($query) => $query->visibleTo($user),
+            'assets' => fn ($query) => $query->visibleTo($user)->whereNull('assets.archived_at'),
         ])->orderBy('name')->paginate(15);
         $managers = User::query()->where('role', Role::AccountManager->value)->where('is_active', true)->orderBy('name')->get();
 

@@ -1,1 +1,20 @@
-<x-guest-layout><div class="eyebrow mb-3">Check your inbox</div><h1 class="auth-title">Let’s verify your email.</h1><p class="auth-description">Follow the link in your verification email to confirm your address. You can request a new link below.</p>@if(session('status') === 'verification-link-sent')<div class="notice"><p>A new verification link has been sent to your email address.</p></div>@endif<form method="POST" action="{{ route('verification.send') }}">@csrf<button type="submit" class="btn btn-primary w-full">Resend verification email<x-icon name="arrow"/></button></form><div class="auth-divider"></div><form method="POST" action="{{ route('logout') }}" class="text-center">@csrf<button type="submit" class="text-link text-xs">Log out</button></form></x-guest-layout>
+<x-guest-layout>
+    <div class="eyebrow mb-3">Account verification</div>
+    <h1 class="auth-title">Check your email</h1>
+    <p class="auth-description">Open the verification link sent to {{ auth()->user()->email }}. You can request another email below.</p>
+
+    @if(session('status') === 'verification-link-sent')
+        <div class="notice" role="status"><x-icon name="check" /><p>A new verification link has been sent to your email address.</p></div>
+    @endif
+
+    <form method="POST" action="{{ route('verification.send') }}">
+        @csrf
+        <button type="submit" class="btn btn-primary w-full">Resend verification email</button>
+    </form>
+
+    <div class="auth-divider"></div>
+    <form method="POST" action="{{ route('logout') }}" class="text-center">
+        @csrf
+        <button type="submit" class="text-link">Sign out</button>
+    </form>
+</x-guest-layout>

@@ -1,1 +1,44 @@
-<!DOCTYPE html><html lang="{{ str_replace('_', '-', app()->getLocale()) }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="theme-color" content="#203b3c"><meta name="description" content="Sign in to MAASIM, the private media asset workspace."><title>{{ config('app.name', 'MAASIM') }} · {{ request()->routeIs('login') ? 'Sign in' : (request()->routeIs('register') ? 'Create account' : 'Welcome') }}</title>@vite(['resources/css/app.css','resources/js/app.js'])</head><body><div class="auth-page"><aside class="auth-story"><a href="{{ url('/') }}" class="brand-lockup"><span class="brand-mark"><x-application-logo class="w-7 h-7"/></span><span><span class="brand-word">MAASIM</span><span class="brand-subtitle block">Creative operations</span></span></a><div class="auth-story-content"><div class="eyebrow">From idea to approved.</div><h1>Great work<br>deserves a<br><em>clear home.</em></h1><p>Bring your assets, teams, and approvals together. Share the right version with the right people, every time.</p><div class="auth-art" aria-hidden="true"><div class="auth-art-card"><small>BRAND IDENTITY</small><strong>North<br>star.</strong></div><div class="auth-art-card"><small>CAMPAIGN / 2026</small><strong>Grow<br>with<br>intent.</strong></div><div class="auth-art-card"><small>CREATIVE COLLECTION</small><strong>Make<br>some<br>noise.</strong></div></div></div><p class="auth-story-footer"><x-icon name="shield" class="!w-3 !h-3"/>A private workspace for your agency and its clients.</p></aside><main class="auth-panel"><div class="auth-form-wrap"><div class="auth-mobile-brand"><a href="{{ url('/') }}" class="brand-lockup"><span class="brand-mark"><x-application-logo class="w-7 h-7"/></span><span><span class="brand-word">MAASIM</span><span class="brand-subtitle block">Creative operations</span></span></a></div><div class="guest-util-form">{{ $slot }}</div></div></main></div></body></html>
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#15382e">
+    <meta name="description" content="MAASIM media asset library and approval workspace.">
+    <title>{{ config('app.name', 'MAASIM') }} · {{ request()->routeIs('login') ? 'Sign in' : (request()->routeIs('register') ? 'Create account' : 'Account access') }}</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body>
+    <a href="#account-form" class="skip-link">Skip to account form</a>
+    <div class="auth-page">
+        <aside class="auth-story">
+            <a href="{{ url('/') }}" class="brand-lockup" aria-label="MAASIM home">
+                <span class="brand-mark"><x-application-logo class="w-7 h-7" /></span>
+                <span><span class="brand-word">MAASIM</span><span class="brand-subtitle block">Media workspace</span></span>
+            </a>
+            <div class="auth-story-content">
+                <div class="eyebrow">Files, feedback, and approvals</div>
+                <h2>Your team's<br><em>media library.</em></h2>
+                <p>Designers upload to projects. Managers review each version. Clients find the files approved for their brands.</p>
+                <div class="brand-proof" aria-hidden="true">
+                    <div class="proof-sheet"><span>Working file</span><x-icon name="file" /><span>Upload · Review</span></div>
+                    <div class="proof-sheet"><span>Approved file</span><x-icon name="check" /><span>Ready to share</span></div>
+                </div>
+            </div>
+            <p class="auth-story-footer"><x-icon name="shield" />Access is based on your role and assignments.</p>
+        </aside>
+        <main class="auth-panel" id="account-form">
+            <div class="auth-form-wrap">
+                <div class="auth-mobile-brand">
+                    <a href="{{ url('/') }}" class="brand-lockup" aria-label="MAASIM home">
+                        <span class="brand-mark"><x-application-logo class="w-7 h-7" /></span>
+                        <span><span class="brand-word">MAASIM</span><span class="brand-subtitle block">Media workspace</span></span>
+                    </a>
+                </div>
+                <div class="guest-util-form">{{ $slot }}</div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

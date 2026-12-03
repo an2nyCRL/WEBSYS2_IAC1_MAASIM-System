@@ -1,11 +1,43 @@
 @props(['asset'])
 @php
-$version = $asset->versionFor(auth()->user());
-$status = $asset->archived_at ? 'archived' : (($version?->status?->value === 'approved' && $version?->expires_at && $version->expires_at->lte(now())) ? 'expired' : ($version?->status?->value ?? 'draft'));
-$fileType = $version?->file_type ?? 'file';
+    $showPublished = auth()->user()->isInternal() && request('status') === 'available';
+    $version = $showPublished ? $asset->currentVersion : $asset->versionFor(auth()->user());
+    $status = $asset->archived_at ? 'archived' : ($version?->isExpired() && $version?->isApproved() ? 'expired' : ($version?->status?->value ?? 'draft'));
+    $fileType = $version?->file_type ?? 'file';
+    $extension = $version ? strtoupper(pathinfo($version->original_name, PATHINFO_EXTENSION)) : 'FILE';
 @endphp
-<a href="{{ route('assets.show', $asset) }}" class="asset-card" aria-label="View {{ $asset->title }}"><div class="asset-visual">
-@if($version && $fileType === 'image')<img src="{{ route('versions.preview', $version) }}" alt="" loading="lazy" />
-@else<div class="asset-preview-placeholder"><x-icon :name="$fileType === 'video' ? 'video' : 'file'"/><p>{{ $fileType === 'pdf' ? 'Brand document' : ($fileType === 'video' ? 'Motion asset' : 'Creative asset') }}</p><small>{{ strtoupper($fileType) }}</small></div>@endif
-<span class="asset-format">{{ $version ? strtoupper(pathinfo($version->original_name, PATHINFO_EXTENSION)) : 'ASSET' }}</span><span class="asset-visual-status"><x-status-badge :status="$status"/></span></div>
-<div class="asset-card-body"><p class="asset-brand">{{ $asset->project?->brand?->name ?? $asset->client?->name ?? 'Unassigned brand' }}</p><h3>{{ $asset->title }}</h3>@if($status === 'approved' && $version?->expires_at && $version->expires_at->between(now(), now()->addDays(14)))<p class="mt-1 text-xs font-medium text-amber-700">Expires {{ $version->expires_at->diffForHumans() }}</p>@endif<div class="asset-card-bottom"><span class="flex items-center gap-1"><x-icon name="folder"/>{{ \Illuminate\Support\Str::limit($asset->project?->name ?? 'No project', 25) }}</span><span>v{{ $version?->version ?? 1 }}</span></div></div></a>
+<a href="{{ route('assets.show', $asset) }}" {{ $attributes->merge(['class' => 'asset-card']) }} aria-label="View {{ $asset->title }}">
+    <div class="asset-visual" x-data="{ previewFailed: false }">
+        @if($version && $fileType === 'image')
+            <img src="{{ route('versions.preview', $version) }}" alt="" loading="lazy" x-show="!previewFailed" x-on:error="previewFailed = true">
+            <div class="asset-preview-placeholder" x-show="previewFailed" x-cloak>
+                <x-icon name="image"/><p>Image preview unavailable</p><small>Open asset for file details</small>
+            </div>
+        @else
+            <div class="asset-preview-placeholder">
+                <x-icon :name="$fileType === 'video' ? 'video' : 'file'"/>
+                <p>{{ $fileType === 'pdf' ? 'PDF document' : ($fileType === 'video' ? 'Video file' : 'Asset file') }}</p>
+                <small>{{ $version ? number_format($version->file_size / 1024 / 1024, 2).' MiB' : 'File details' }}</small>
+            </div>
+        @endif
+        <span class="asset-format">{{ $extension }}</span>
+    </div>
+    <div class="asset-card-body">
+        <div class="asset-card-status"><x-status-badge :status="$status"/><span class="asset-card-version">v{{ $version?->version ?? 1 }}</span></div>
+        <p class="asset-brand">{{ $asset->project?->brand?->name ?? $asset->client?->name ?? 'Unassigned brand' }}</p>
+        <h3>{{ $asset->title }}</h3>
+        <p class="asset-card-context"><x-icon name="folder"/><span>{{ $asset->project?->name ?? 'No project' }}</span></p>
+        @if($showPublished && $asset->latestVersion?->id !== $version?->id)
+            <p class="asset-published">Showing the published file · A newer version is in progress</p>
+        @endif
+        @if($status === 'approved' && $version?->expires_at && $version->expires_at->between(now(), now()->addDays(14)))
+            <p class="asset-expiry">Usage expires {{ $version->expires_at->format('M j') }}</p>
+        @elseif(auth()->user()->isInternal() && $asset->currentVersion && $asset->current_version_id !== $version?->id && $asset->isAvailable())
+            <p class="asset-published">v{{ $asset->currentVersion->version }} is still available to clients</p>
+        @endif
+        <div class="asset-card-bottom">
+            <span>{{ $asset->designer?->name ?? 'Team member' }}</span>
+            <time datetime="{{ $asset->updated_at?->toIso8601String() }}" title="Updated {{ $asset->updated_at?->format('M j, Y · g:i A') }}">{{ $asset->updated_at?->format('M j, Y') }}</time>
+        </div>
+    </div>
+</a>

@@ -19,7 +19,9 @@ class AssetVersionController extends Controller
     {
         $workflow->uploadVersion($request->user(), $asset, $request->validated(), $request->file('file'));
 
-        return redirect()->route('assets.show', $asset)->with('success', 'New version uploaded. The published file changes only after approval.');
+        return redirect()->route('assets.show', $asset)->with('success', $request->boolean('submit_for_review')
+            ? 'New version submitted for review. The published file changes only after approval.'
+            : 'New version saved as a draft. Submit it for review when it is ready.');
     }
 
     public function submit(Request $request, AssetVersion $version, AssetWorkflow $workflow): RedirectResponse

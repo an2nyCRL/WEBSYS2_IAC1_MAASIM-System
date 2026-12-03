@@ -222,7 +222,7 @@ Administrators manage the agency and assign account managers to individual proje
 
 The assignment is stored in **projects.account_manager_id**, with a foreign key to **users**. Reloading the page, logging out, or using another browser does not remove it. Reassignment updates access immediately; the previous manager loses access to the project and its assets. Managers cannot reassign projects themselves. Deactivating a manager or changing their role removes their manager assignments.
 
-The primary manager on Clients manages client/brand details and can create projects for that client. Projects they create are assigned to them. An administrator can select a different manager for an individual project without changing the client's primary contact.
+The primary manager on Clients manages client and brand details. Administrators create projects and assign their reviewing account manager and designers. Project assignments are separate from the client's primary contact.
 
 Users, roles, brand permissions, project memberships, manager assignments, asset metadata, versions, tags, review decisions, hashed API tokens, and sessions are stored in the database. Alpine manages temporary screen interactions such as dropdown selection and menu visibility; saved decisions are submitted to Laravel and persisted in the database.
 
@@ -351,21 +351,15 @@ php artisan config:clear
 php artisan test --compact
 ~~~
 
-The previous application version passed **192 tests with 860 assertions** on PHP 8.5.12, both with isolated SQLite databases and with **PostgreSQL 17.11**. These historical numbers are not a new test result for the reduced seeder. This includes the original authentication/profile tests, project-manager assignments and reassignment, same-client project isolation, role-specific page rendering, API authorization, administrator bootstrap, session revocation, and migration rollback/reapplication.
+The December 3 UI update was checked with PHP 8.4.27 and isolated SQLite databases. The test suite covers authentication, project assignments, approval rules, uploads, version history, API permissions, reports, and demonstration data. Tests force an in-memory database and fake storage; clear cached configuration before running them.
 
-Coverage includes expiry boundaries/timezones, tag cleanup, brand isolation, ownership, database relationships, invalid/oversized/mislabeled files, approval/rejection, stale and self-approval prevention, draft recovery, current-version distribution, token abilities/revocation, registration privilege injection, user administration, and seed-data/file consistency.
+The workspace now uses larger type, a consistent green palette, clearer forms, and role-specific overview panels. The asset library has grid/list views, active filter chips, and a separate **Ready to share** filter for the current published file. An asset can remain available while its newest version is under review.
 
-The default test configuration forces an in-memory SQLite database even when conflicting database variables are exported in the terminal. It uses fake file storage and refuses to run against cached application configuration. Clear configuration with the command above before testing. The PostgreSQL compatibility run used a separate disposable database and a temporary test configuration; do not change the normal test settings to point at your live Supabase project.
+Project creation and team assignments are administrator tasks. Designers can save a draft without a reviewer, but submissions need an active project account manager. Approval counts and the queue use the latest pending version only. Reports count uploaded versions separately from new assets, so revisions appear under the person who uploaded them.
 
-A focused Chromium browser pass checked **16 workflows with zero errors**, including saving an admin project assignment, reloading it, reassignment revoking the original manager's access, the replacement manager seeing the project and its assets, and a designer upload appearing in the assigned manager's library. Saved assignments and asset rows were also checked directly in the isolated database. Client filter removal, developer navigation, direct web-route restrictions, and desktop/mobile layouts passed. The checked pages had no JavaScript errors, broken images, or page-level horizontal overflow.
+UI changes do not need a database reset or another seed. When updating an existing installation, keep your `.env` and `storage/` files, rebuild the frontend with `npm run build`, and clear compiled views with `php artisan view:clear`.
 
-The earlier browser review also checked the complete upload/review/client-download flow, draft correction, rejection, replacement publication, archive/restore, token creation and revocation, registration, password resets, account deletion, authorized PDFs, and video playback/download. The prior MySQL-driver compatibility review passed on MariaDB 11.8.6 before the PostgreSQL update.
-
-Earlier Supabase-compatible setup was validated against an isolated PostgreSQL server using TLS, using the original larger seeder. That run used 1,000 assets; it is not a new performance or integration test for this revised 300-asset seeder. The reduced seeder now targets **50 users, 100 projects, 300 assets, 320 versions, 620 activities, and 900 asset-tag links**, as reflected in the updated regression test. The reduced seeder has not been run against your live Supabase project. The earlier setup checks included preserving configuration, unrelated public-schema data, and existing records across repeated setup.
-
-**A live Supabase project has not been connected from this workspace.** The connection values in the supplied environment templates are intentionally blank. Local PostgreSQL and TLS verification establishes application compatibility, while the actual Supabase connection must be verified using your own project's settings.
-
-The final Vite build, Blade compilation, and Composer configuration validation passed. Dependency versions were not changed. A fresh ZIP extraction correctly stopped for missing Supabase credentials, installed the explicit offline demo, preserved configuration and records on repeat setup, and served administrator pages, the populated manager workspace, the client PDF download, the developer workspace, and compiled assets through **serve.php**.
+The current validation uses a local test database, not your shared Supabase project. The database configuration and private file storage behavior remain the same.
 
 ### Requested changes — 12 November 2026
 
