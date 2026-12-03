@@ -1,7 +1,5 @@
 # MAASIM
 
-## Media Asset Approval Storage and Integration Manager
-
 ## Group Members:
 
 Acejo, Kharl Kim
@@ -13,6 +11,8 @@ Cortez, Jerlyn Jyd
 Dacay, Axcel
 
 Grueso, Angel Mae
+
+## Media Asset Approval Storage and Integration Manager
 
 MAASIM is a Laravel application for a media agency to organize client artwork, review submissions, control brand access, and distribute approved files through a web interface and a token-protected API.
 
