@@ -1,1 +1,93 @@
-<x-app-layout><x-page-heading title="Every brand, clearly defined." description="Connect brands to their client accounts and keep each creative collection distinct." eyebrow="Brand directory">@if($clients->isNotEmpty())<a href="#new-brand" class="btn btn-primary"><x-icon name="plus"/>Add brand</a>@endif</x-page-heading><div class="management-grid"><section class="panel"><div class="panel-heading"><h2>Your brands</h2><x-icon name="brand"/></div><div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Brand</th><th scope="col">Client</th><th scope="col">Projects</th><th scope="col"></th></tr></thead><tbody>@forelse($brands as $brand)<tr><td><a href="{{ route('assets.index',['brand_id'=>$brand->id]) }}" class="primary-cell">{{ $brand->name }}</a></td><td>{{ $brand->client?->name }}</td><td>{{ $brand->projects_count ?? 0 }}</td><td>@can('update', $brand)@php($editingRecord = old('_editing') === 'brands-'.$brand->id)<details class="inline-editor" @if($editingRecord) open @endif><summary>Edit brand</summary><form method="POST" action="{{ route('brands.update',$brand) }}">@csrf @method('PATCH')<input type="hidden" name="_editing" value="brands-{{ $brand->id }}"><input type="hidden" name="client_id" value="{{ $brand->client_id }}"><div class="form-field"><label for="brand-name-{{ $brand->id }}" class="form-label">Brand name</label><input id="brand-name-{{ $brand->id }}" name="name" value="{{ $editingRecord ? old('name') : $brand->name }}" required></div><p class="form-help">Client ownership stays with {{ $brand->client?->name }} to preserve access permissions.</p><button type="submit" class="btn btn-primary btn-sm">Save changes</button></form></details>@else<span class="secondary-cell">Project access only</span>@endcan</td></tr>@empty<tr><td colspan="4" class="table-empty">Create a brand to organize your client’s projects.</td></tr>@endforelse</tbody></table></div></section>@if($clients->isNotEmpty())<aside class="panel" id="new-brand"><div class="panel-heading"><h2>Add a brand</h2></div><form method="POST" action="{{ route('brands.store') }}" class="panel-body form-stack">@csrf<div class="form-field"><label for="brand-name" class="form-label">Brand name</label><input id="brand-name" name="name" value="{{ (old('_editing') ? '' : old('name')) }}" required placeholder="The name of the brand"></div><div class="form-field"><label for="client-id" class="form-label">Client account</label><select id="client-id" name="client_id" required><option value="">Select a client</option>@foreach($clients as $client)<option value="{{ $client->id }}" @selected((old('_editing') ? '' : old('client_id')) == $client->id)>{{ $client->name }}</option>@endforeach</select></div><p class="form-help">A client can have several brands. External users are assigned access to specific brands.</p><button class="btn btn-primary" type="submit"><x-icon name="plus"/>Create brand</button></form></aside>@else<aside class="panel"><div class="panel-heading"><h2>Your brand access</h2></div><div class="panel-body"><p class="form-help">Brands appear here for projects assigned to you. To create or edit brands, an administrator must assign you as the client’s primary manager.</p></div></aside>@endif</div>@if(method_exists($brands,'links'))<div class="pagination-wrap">{{ $brands->links() }}</div>@endif</x-app-layout>
+<x-app-layout>
+    <x-page-heading title="Brands" description="Organize client projects and control which collections external accounts can access." eyebrow="Client collections" />
+
+    <div class="management-list">
+        @if($clients->isNotEmpty())
+            <details class="panel creation-panel" id="new-brand" @if($errors->any() && !old('_editing')) open @endif>
+                <summary class="panel-heading"><span class="inline-flex items-center gap-2"><x-icon name="plus" />Add brand</span><span class="form-help">Link a brand to its client</span></summary>
+                <form method="POST" action="{{ route('brands.store') }}" class="panel-body form-stack">
+                    @csrf
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label for="brand-name" class="form-label">Brand name</label>
+                            <input type="text" id="brand-name" name="name" value="{{ old('_editing') ? '' : old('name') }}" required maxlength="150" placeholder="For example: Northstar Coffee">
+                        </div>
+                        <div class="form-field">
+                            <label for="client-id" class="form-label">Client account</label>
+                            <select id="client-id" name="client_id" required>
+                                <option value="">Select a client</option>
+                                @foreach($clients as $client)
+                                    <option value="{{ $client->id }}" @selected((old('_editing') ? '' : old('client_id')) == $client->id)>{{ $client->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <p class="form-help">One client can have several brands. Client representatives and API developers receive access by brand.</p>
+                    <div><button class="btn btn-primary" type="submit">Create brand</button></div>
+                </form>
+            </details>
+        @else
+            <div class="notice notice-neutral">
+                <x-icon name="info" />
+                <p>
+                    @if(auth()->user()->isAdmin())
+                        <a href="{{ route('clients.index') }}" class="text-link">Add a client account</a> before creating a brand.
+                    @else
+                        You can browse brands linked to your projects. Creating or editing a brand requires a primary-manager assignment on its client account.
+                    @endif
+                </p>
+            </div>
+        @endif
+
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Brand directory</h2>
+                <span class="form-help">{{ number_format($brands->total()) }} {{ Str::plural('brand', $brands->total()) }}</span>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr><th scope="col">Brand</th><th scope="col">Client</th><th scope="col">Projects</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @forelse($brands as $brand)
+                            <tr>
+                                <td><a href="{{ route('assets.index', ['brand_id' => $brand->id]) }}" class="primary-cell">{{ $brand->name }}</a></td>
+                                <td>{{ $brand->client?->name }}</td>
+                                <td>{{ number_format($brand->projects_count ?? 0) }}</td>
+                                <td>
+                                    <div class="record-actions">
+                                        <a href="{{ route('assets.index', ['brand_id' => $brand->id]) }}" class="btn btn-secondary btn-sm">Open library</a>
+                                        @can('update', $brand)
+                                            @php($editingRecord = old('_editing') === 'brands-'.$brand->id)
+                                            <details class="inline-editor" @if($editingRecord) open @endif>
+                                                <summary>Edit brand</summary>
+                                                <form method="POST" action="{{ route('brands.update', $brand) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="_editing" value="brands-{{ $brand->id }}">
+                                                    <input type="hidden" name="client_id" value="{{ $brand->client_id }}">
+                                                    <div class="form-field">
+                                                        <label for="brand-name-{{ $brand->id }}" class="form-label">Brand name</label>
+                                                        <input type="text" id="brand-name-{{ $brand->id }}" name="name" value="{{ $editingRecord ? old('name') : $brand->name }}" required maxlength="150">
+                                                    </div>
+                                                    <p class="form-help">This brand stays with {{ $brand->client?->name }} so existing assets keep their access permissions.</p>
+                                                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                                                </form>
+                                            </details>
+                                        @else
+                                            <span class="secondary-cell">Project access only</span>
+                                        @endcan
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="table-empty">{{ $clients->isNotEmpty() ? 'No brands yet. Add a brand above, then create a project for its assets.' : 'No brands are available through your current assignments.' }}</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <div class="pagination-wrap">{{ $brands->links() }}</div>
+</x-app-layout>

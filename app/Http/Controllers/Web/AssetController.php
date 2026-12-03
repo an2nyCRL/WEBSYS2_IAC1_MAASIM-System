@@ -34,7 +34,7 @@ class AssetController extends Controller
             'tag_id' => ['nullable', 'integer', 'min:1'],
             'page' => ['nullable', 'integer', 'min:1'],
             'sort' => ['nullable', Rule::in(['newest', 'oldest', 'title', 'title_desc'])],
-            'status' => [Rule::excludeIf($user->isClientRep()), 'nullable', Rule::in(['draft', 'pending', 'approved', 'rejected', 'expired', 'archived'])],
+            'status' => [Rule::excludeIf($user->isClientRep()), 'nullable', Rule::in(['draft', 'pending', 'approved', 'available', 'rejected', 'expired', 'archived'])],
             'type' => ['nullable', Rule::in(['image', 'video', 'document', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'pdf', 'mp4', 'mov'])],
         ]);
         $query = Asset::query()->visibleTo($user)->with(['client', 'project.brand', 'designer', 'tags', 'currentVersion', 'latestVersion']);
@@ -58,9 +58,11 @@ class AssetController extends Controller
         if ($filters['tag_id'] ?? null) {
             $query->whereHas('tags', fn ($q) => $q->where('tags.id', $filters['tag_id']));
         }
-        $versionRelation = $user->isInternal() ? 'latestVersion' : 'currentVersion';
+        $versionRelation = $user->isInternal() && ($filters['status'] ?? null) !== 'available' ? 'latestVersion' : 'currentVersion';
         $status = $filters['status'] ?? null;
-        if ($status === 'expired') {
+        if ($status === 'available') {
+            $query->available();
+        } elseif ($status === 'expired') {
             $query->whereHas('currentVersion', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()));
         } elseif (in_array($status, ['draft', 'pending', 'approved', 'rejected'], true)) {
             $query->whereHas($versionRelation, fn ($q) => $q->where('status', $status));
@@ -88,7 +90,9 @@ class AssetController extends Controller
         $assets = $query->paginate(12)->appends($filters);
         $clients = Client::query()->visibleTo($user)->orderBy('name')->get();
         $brands = Brand::query()->visibleTo($user)->orderBy('name')->get();
-        $projects = Project::query()->visibleTo($user)->orderBy('name')->get();
+        $projects = Project::query()->visibleTo($user)
+            ->when($user->isClientRep(), fn ($query) => $query->whereHas('assets', fn ($assetsQuery) => $assetsQuery->available()))
+            ->orderBy('name')->get();
         $tags = Tag::query()->orderBy('name')->get();
 
         return view('assets.index', compact('assets', 'clients', 'brands', 'projects', 'tags'));
@@ -97,8 +101,13 @@ class AssetController extends Controller
     public function create(Request $request): View
     {
         Gate::authorize('create', Asset::class);
-        $projects = Project::query()->visibleTo($request->user())->with(['client', 'brand'])->orderBy('name')->get();
+        $request->validate(['project_id' => ['nullable', 'integer', 'min:1']]);
+        $projects = Project::query()->visibleTo($request->user())->with(['client', 'brand', 'accountManager'])->orderBy('name')->get();
         $tags = Tag::query()->orderBy('name')->get();
+
+        if ($request->filled('project_id')) {
+            abort_unless($projects->contains('id', $request->integer('project_id')), 404);
+        }
 
         return view('assets.create', compact('projects', 'tags'));
     }
@@ -113,7 +122,7 @@ class AssetController extends Controller
     public function show(Request $request, Asset $asset): View
     {
         Gate::authorize('view', $asset);
-        $asset->load(['client', 'project.brand', 'designer', 'tags', 'currentVersion.uploader', 'currentVersion.approver']);
+        $asset->load(['client', 'project.brand', 'project.accountManager', 'designer', 'tags', 'currentVersion.uploader', 'currentVersion.approver']);
         if ($request->user()->isInternal()) {
             $asset->load(['latestVersion', 'versions' => fn ($q) => $q->with(['uploader', 'approver'])->orderByDesc('version'), 'activities' => fn ($q) => $q->with('user')->latest('id')->limit(30)]);
         } else {
@@ -128,7 +137,7 @@ class AssetController extends Controller
     {
         Gate::authorize('update', $asset);
         $asset->load(['tags', 'project.brand', 'client', 'latestVersion']);
-        $projects = Project::query()->whereKey($asset->project_id)->get();
+        $projects = Project::query()->whereKey($asset->project_id)->with(['client', 'brand', 'accountManager'])->get();
         $tags = Tag::query()->orderBy('name')->get();
 
         return view('assets.edit', compact('asset', 'projects', 'tags'));

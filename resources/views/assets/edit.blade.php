@@ -1,1 +1,37 @@
-<x-app-layout>@php($draft = $asset->latestVersion?->status?->value === 'draft' ? $asset->latestVersion : null)<x-page-heading :title="$draft ? 'Refine your draft.' : 'Refine the details.'" :description="$asset->title" eyebrow="Edit asset"><a href="{{ route('assets.show', $asset) }}" class="btn btn-secondary"><x-icon name="back"/>Back to asset</a></x-page-heading><form method="POST" action="{{ route('assets.update', $asset) }}" enctype="multipart/form-data">@csrf @method('PATCH')<div class="form-grid"><div class="form-stack"><section class="panel"><div class="panel-heading"><h2>Asset information</h2></div><div class="panel-body">@include('assets.partials.form')</div></section>@if($draft)<section class="panel"><div class="panel-heading"><h2>Draft file & usage</h2><x-status-badge status="draft"/></div><div class="panel-body form-stack"><input type="hidden" name="draft_version_id" value="{{ $draft->id }}"><div class="form-field"><label class="form-label" for="replacement-file">Replace the draft file <span class="muted font-normal">(optional)</span></label><input id="replacement-file" name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.mp4,.mov" class="field-input"><p class="form-help">Current file: {{ $draft->original_name }}. Leave this empty to keep it. Images, PDF, MP4 or MOV, up to 50 MiB.</p></div><div class="form-field"><label for="draft-rights" class="form-label">Usage rights</label><textarea id="draft-rights" name="usage_rights" rows="3" maxlength="500" required>{{ old('usage_rights',$draft->usage_rights) }}</textarea></div><div class="form-field"><label for="draft-expiry" class="form-label">Usage expiry <span class="muted font-normal">(optional)</span></label><input id="draft-expiry" name="expires_at" type="date" min="{{ now()->toDateString() }}" value="{{ old('expires_at',$draft->expires_at?->toDateString()) }}"><p class="form-help">Downloads stop at the end of the selected date ({{ config('app.timezone') }}). Leave blank for no expiry.</p></div><p class="form-help">Replacing a draft file or changing its rights does not publish it. Submit this version for review when it is ready.</p></div></section>@endif</div><aside class="panel"><div class="panel-body"><ul class="guidance-list"><li><x-icon name="info"/><span><strong>{{ $draft ? 'Your draft is still private.' : 'These details describe the asset.' }}</strong><br>{{ $draft ? 'Keep refining the file and usage information before submitting it for approval.' : 'To change the file or its usage rights, upload a new version on the asset page.' }}</span></li></ul></div></aside></div><div class="form-actions"><a href="{{ route('assets.show', $asset) }}" class="btn btn-secondary">Cancel</a><button type="submit" class="btn btn-primary">Save changes<x-icon name="check"/></button></div></form></x-app-layout>
+<x-app-layout>
+    @php($draft = $asset->latestVersion?->status?->value === 'draft' ? $asset->latestVersion : null)
+    <x-page-heading :title="$draft ? 'Edit draft' : 'Edit asset details'" :description="$asset->title" eyebrow="Asset library">
+        <a href="{{ route('assets.show', $asset) }}" class="btn btn-secondary">Back to asset</a>
+    </x-page-heading>
+    <form method="POST" action="{{ route('assets.update', $asset) }}" enctype="multipart/form-data">
+        @csrf
+        @method('PATCH')
+        <div class="form-grid">
+            <div class="form-stack">
+                <section class="panel">
+                    <div class="panel-heading"><h2>Asset details</h2><span class="form-help">* Required</span></div>
+                    <div class="panel-body">@include('assets.partials.form')</div>
+                </section>
+                @if($draft)
+                    <section class="panel">
+                        <div class="panel-heading"><h2>Draft file & usage rights</h2><x-status-badge status="draft"/></div>
+                        <div class="panel-body">
+                            <input type="hidden" name="draft_version_id" value="{{ $draft->id }}">
+                            @include('assets.partials.upload', ['asset' => $asset, 'fileInputId' => 'replacement-file', 'requiredFile' => false, 'usageVersion' => $draft])
+                        </div>
+                    </section>
+                @endif
+            </div>
+            <aside class="panel form-guide">
+                <div class="panel-heading"><h2>{{ $draft ? 'Your draft stays private' : 'Updating this asset' }}</h2></div>
+                <div class="panel-body">
+                    <p class="form-help">{{ $draft ? 'Saving these changes does not send the file for approval. When the draft is ready, submit it from the asset page.' : 'These changes update the title, description, and tags. Upload a new version from the asset page to change the file or its usage rights.' }}</p>
+                </div>
+            </aside>
+        </div>
+        <div class="form-actions form-actions-sticky">
+            <a href="{{ route('assets.show', $asset) }}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary"><x-icon name="check"/>Save changes</button>
+        </div>
+    </form>
+</x-app-layout>

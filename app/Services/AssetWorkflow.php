@@ -27,10 +27,14 @@ class AssetWorkflow
     {
         Gate::forUser($user)->authorize('create', Asset::class);
 
-        $project = Project::query()->visibleTo($user)->with('brand')->findOrFail($data['project_id']);
+        $project = Project::query()->visibleTo($user)->with(['brand', 'accountManager'])->findOrFail($data['project_id']);
 
         if (! $project->brand || $project->brand->client_id !== $project->client_id) {
             throw ValidationException::withMessages(['project_id' => 'Choose a project with a valid brand and client.']);
+        }
+
+        if (! empty($data['submit_for_review'])) {
+            $this->ensureReviewer($project);
         }
 
         $metadata = $this->storeFile($file);
@@ -42,6 +46,9 @@ class AssetWorkflow
                 });
 
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
+                if ($status === AssetStatus::Pending) {
+                    $this->ensureReviewer(Project::query()->with('accountManager')->findOrFail($project->id));
+                }
                 $expiresAt = $this->expiration($data['expires_at'] ?? null);
 
                 $asset = Asset::create([
@@ -91,6 +98,9 @@ class AssetWorkflow
     public function uploadVersion(User $user, Asset $asset, array $data, UploadedFile $file): AssetVersion
     {
         Gate::forUser($user)->authorize('uploadVersion', $asset);
+        if (! empty($data['submit_for_review'])) {
+            $this->ensureReviewer($asset->project()->with('accountManager')->firstOrFail());
+        }
         $metadata = $this->storeFile($file);
 
         try {
@@ -109,6 +119,9 @@ class AssetWorkflow
 
                 $number = ($latest?->version ?? 0) + 1;
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
+                if ($status === AssetStatus::Pending) {
+                    $this->ensureReviewer($lockedAsset->project()->with('accountManager')->firstOrFail());
+                }
                 $expiresAt = $this->expiration($data['expires_at'] ?? null);
 
                 $version = $lockedAsset->versions()->create([
@@ -165,6 +178,8 @@ class AssetWorkflow
             if ($lockedVersion->status !== AssetStatus::Draft) {
                 throw ValidationException::withMessages(['version' => 'Only the latest draft can be submitted for review.']);
             }
+
+            $this->ensureReviewer($asset->project()->with('accountManager')->firstOrFail());
 
             if ($lockedVersion->isExpired()) {
                 throw ValidationException::withMessages(['expires_at' => 'The usage rights have already expired. Upload a revision with valid rights.']);
@@ -349,6 +364,16 @@ class AssetWorkflow
         });
 
         $asset->refresh();
+    }
+
+    private function ensureReviewer(Project $project): void
+    {
+        $manager = $project->accountManager;
+        if (! $manager || ! $manager->is_active || ! $manager->isAccountManager()) {
+            throw ValidationException::withMessages([
+                'review' => "{$project->name} has no active account manager assigned. Save the asset as a draft or ask an administrator to assign a reviewer to this project before submitting it.",
+            ]);
+        }
     }
 
     /**

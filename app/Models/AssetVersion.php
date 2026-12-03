@@ -78,4 +78,15 @@ class AssetVersion extends Model
     {
         return $query->where('status', AssetStatus::Approved->value)->notExpired();
     }
+
+    public function scopeAwaitingReviewFor(Builder $query, User $user): Builder
+    {
+        if (! $user->isInternal() || ! $user->is_active) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('asset_versions.status', AssetStatus::Pending->value)
+            ->whereRaw('asset_versions.version = (select max(review_latest.version) from asset_versions as review_latest where review_latest.asset_id = asset_versions.asset_id)')
+            ->whereHas('asset', fn (Builder $assets) => $assets->visibleTo($user)->whereNull('assets.archived_at'));
+    }
 }

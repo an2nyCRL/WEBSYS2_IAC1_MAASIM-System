@@ -23,7 +23,7 @@ class ProjectController extends Controller
         Gate::authorize('manage-projects');
         $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
         $user = $request->user();
-        $projects = Project::query()->visibleTo($user)->with(['client', 'brand', 'accountManager', 'designers'])->withCount('assets')->orderByDesc('id')->paginate(12);
+        $projects = Project::query()->visibleTo($user)->with(['client', 'brand', 'accountManager', 'designers'])->withCount(['assets' => fn ($query) => $query->whereNull('archived_at')])->orderByDesc('id')->paginate(12);
         $clients = $user->can('create', Project::class)
             ? Client::query()
                 ->when(! $user->isAdmin(), fn ($query) => $query->where('account_manager_id', $user->id))

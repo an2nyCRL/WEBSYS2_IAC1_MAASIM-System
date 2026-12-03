@@ -25,7 +25,7 @@ class ReportExportTest extends TestCase
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
 
         $csv = $response->streamedContent();
-        $this->assertStringContainsString('Section,Name,Assets', $csv);
+        $this->assertStringContainsString('Section,Name,Count', $csv);
         $this->assertStringContainsString('Summary,"Assets created"', $csv);
         $this->assertStringContainsString('Client,"Export Test Client"', $csv);
     }

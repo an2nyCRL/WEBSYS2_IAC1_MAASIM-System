@@ -1,47 +1,51 @@
-<section>
+<section aria-labelledby="password-heading">
     <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Update Password') }}
-        </h2>
-
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __('Ensure your account is using a long, random password to stay secure.') }}
-        </p>
+        <h2 id="password-heading">Change password</h2>
+        <p class="form-help mt-1">Use at least 8 characters. Changing your password signs out other sessions and revokes your API tokens.</p>
     </header>
 
-    <form method="post" action="{{ route('password.update') }}" class="mt-6 space-y-6">
+    @if($errors->updatePassword->any())
+        <div class="notice notice-error mt-4" role="alert" tabindex="-1" x-data x-init="$nextTick(() => $el.focus())">
+            <x-icon name="info" />
+            <div>
+                <strong>Check your password details.</strong>
+                <ul>
+                    @foreach($errors->updatePassword->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('password.update') }}" class="form-stack mt-6" x-data="{ showPassword: false }">
         @csrf
-        @method('put')
-
-        <div>
-            <x-input-label for="update_password_current_password" :value="__('Current Password')" />
-            <x-text-input id="update_password_current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
-            <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-2" />
+        @method('PUT')
+        <div class="form-field" x-data="{ showCurrent: false }">
+            <label for="update_password_current_password" class="form-label">Current password</label>
+            <div class="password-field">
+                <input id="update_password_current_password" name="current_password" type="password" :type="showCurrent ? 'text' : 'password'" required autocomplete="current-password" @if($errors->updatePassword->has('current_password')) aria-invalid="true" aria-describedby="current-password-error" @endif>
+                <button type="button" class="password-toggle" @click="showCurrent = !showCurrent" :aria-pressed="showCurrent" :aria-label="showCurrent ? 'Hide current password' : 'Show current password'" aria-controls="update_password_current_password" x-text="showCurrent ? 'Hide' : 'Show'">Show</button>
+            </div>
+            <x-input-error id="current-password-error" :messages="$errors->updatePassword->get('current_password')" />
         </div>
-
-        <div>
-            <x-input-label for="update_password_password" :value="__('New Password')" />
-            <x-text-input id="update_password_password" name="password" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password')" class="mt-2" />
+        <div class="form-field">
+            <label for="update_password_password" class="form-label">New password</label>
+            <div class="password-field">
+                <input id="update_password_password" name="password" type="password" :type="showPassword ? 'text' : 'password'" required minlength="8" autocomplete="new-password" @if($errors->updatePassword->has('password')) aria-invalid="true" aria-describedby="new-password-error" @endif>
+                <button type="button" class="password-toggle" @click="showPassword = !showPassword" :aria-pressed="showPassword" :aria-label="showPassword ? 'Hide new passwords' : 'Show new passwords'" aria-controls="update_password_password update_password_password_confirmation" x-text="showPassword ? 'Hide' : 'Show'">Show</button>
+            </div>
+            <x-input-error id="new-password-error" :messages="$errors->updatePassword->get('password')" />
         </div>
-
-        <div>
-            <x-input-label for="update_password_password_confirmation" :value="__('Confirm Password')" />
-            <x-text-input id="update_password_password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-2" />
+        <div class="form-field">
+            <label for="update_password_password_confirmation" class="form-label">Confirm new password</label>
+            <input id="update_password_password_confirmation" name="password_confirmation" type="password" :type="showPassword ? 'text' : 'password'" required minlength="8" autocomplete="new-password" @if($errors->updatePassword->has('password_confirmation')) aria-invalid="true" aria-describedby="new-password-confirmation-error" @endif>
+            <x-input-error id="new-password-confirmation-error" :messages="$errors->updatePassword->get('password_confirmation')" />
         </div>
-
-        <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
-            @if (session('status') === 'password-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => show = false, 2000)"
-                    class="text-sm text-gray-600"
-                >{{ __('Saved.') }}</p>
+        <div class="flex flex-wrap items-center gap-4">
+            <button type="submit" class="btn btn-primary">Update password</button>
+            @if(session('status') === 'password-updated')
+                <p class="form-help" role="status">Password updated.</p>
             @endif
         </div>
     </form>

@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Enums\AssetStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\AssetActivity;
+use App\Models\AssetVersion;
 use App\Models\Client;
 use App\Models\Project;
 use App\Models\User;
@@ -32,8 +32,9 @@ class ReportController extends Controller
             $out = fopen('php://output', 'w');
             $write = fn (array $row) => fputcsv($out, $row, ',', '"', '');
 
-            $write(['Section', 'Name', 'Assets']);
+            $write(['Section', 'Name', 'Count']);
             $write(['Summary', 'Assets created', $report['stats']['total']]);
+            $write(['Summary', 'File uploads', $report['stats']['uploads']]);
             $write(['Summary', 'Ready to share', $report['stats']['approved']]);
             $write(['Summary', 'Awaiting review', $report['stats']['pending']]);
             $write(['Summary', 'Usage expired', $report['stats']['expired']]);
@@ -73,16 +74,21 @@ class ReportController extends Controller
         $assetFilter = fn ($q) => $q->visibleTo($user)->whereNull('assets.archived_at')->whereBetween('assets.created_at', [$from, $to]);
         $assets = Asset::query();
         $assetFilter($assets);
+        $versionFilter = fn ($q) => $q->whereBetween('asset_versions.created_at', [$from, $to])
+            ->whereHas('asset', fn ($assetsQuery) => $assetsQuery->visibleTo($user)->whereNull('assets.archived_at'));
         $stats = [
             'total' => (clone $assets)->count(),
             'approved' => (clone $assets)->available()->count(),
-            'pending' => (clone $assets)->whereHas('latestVersion', fn ($q) => $q->where('status', AssetStatus::Pending->value))->count(),
+            'pending' => AssetVersion::query()->awaitingReviewFor($user)->whereBetween('asset_versions.created_at', [$from, $to])->count(),
+            'uploads' => AssetVersion::query()->whereBetween('asset_versions.created_at', [$from, $to])
+                ->whereHas('asset', fn ($q) => $q->visibleTo($user)->whereNull('assets.archived_at'))->count(),
             'expired' => (clone $assets)->whereHas('currentVersion', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()))->count(),
             'downloads' => AssetActivity::query()->where('action', 'download')->whereBetween('created_at', [$from, $to])->whereHas('asset', fn ($q) => $q->visibleTo($user))->count(),
         ];
         $asBar = fn ($model) => (object) ['label' => $model->name, 'total' => $model->total];
         $byClient = Client::query()->visibleTo($user)->withCount(['assets as total' => $assetFilter])->orderByDesc('total')->orderBy('name')->limit(10)->get()->map($asBar);
-        $byDesigner = User::query()->whereHas('assets', $assetFilter)->withCount(['assets as total' => $assetFilter])->orderByDesc('total')->orderBy('name')->limit(10)->get()->map($asBar);
+        $byDesigner = User::query()->whereHas('uploadedVersions', $versionFilter)
+            ->withCount(['uploadedVersions as total' => $versionFilter])->orderByDesc('total')->orderBy('name')->limit(10)->get()->map($asBar);
         $byProject = Project::query()->visibleTo($user)->withCount(['assets as total' => $assetFilter])->orderByDesc('total')->orderBy('name')->limit(10)->get()->map($asBar);
 
         return compact('stats', 'byClient', 'byDesigner', 'byProject', 'from', 'to');

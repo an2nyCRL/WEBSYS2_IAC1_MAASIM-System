@@ -17,7 +17,7 @@ class TagController extends Controller
     {
         Gate::authorize('manage-tags');
         $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
-        $tags = Tag::query()->withCount(['assets' => fn ($query) => $query->visibleTo($request->user())])
+        $tags = Tag::query()->withCount(['assets' => fn ($query) => $query->visibleTo($request->user())->whereNull('assets.archived_at')])
             ->orderBy('type')->orderBy('name')->paginate(24);
 
         return view('tags.index', compact('tags'));

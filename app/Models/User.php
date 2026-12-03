@@ -61,6 +61,11 @@ class User extends Authenticatable
         return $this->hasMany(Asset::class);
     }
 
+    public function uploadedVersions(): HasMany
+    {
+        return $this->hasMany(AssetVersion::class, 'uploaded_by');
+    }
+
     public function hasRole(Role ...$roles): bool
     {
         return in_array($this->role, $roles, true);
