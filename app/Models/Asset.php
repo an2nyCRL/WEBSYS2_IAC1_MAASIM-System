@@ -17,7 +17,7 @@ class Asset extends Model
     use HasFactory;
 
     protected $fillable = [
-        'client_id', 'project_id', 'user_id', 'title', 'description',
+        'client_id', 'project_id', 'user_id', 'title', 'description', 'alt_text',
         'file_path', 'file_type', 'mime_type', 'file_size', 'status',
         'approved_by', 'approved_at', 'expires_at', 'version', 'parent_id',
         'current_version_id', 'archived_at',

@@ -7,6 +7,8 @@
         'users' => 'People & access',
         'tokens' => 'API access',
         'profile' => 'Your profile',
+        'settings' => 'Settings',
+        'account' => 'Session & account',
         default => ucfirst($routeSection),
     };
 @endphp
@@ -19,6 +21,20 @@
     <meta name="theme-color" content="#15382e">
     <meta name="description" content="MAASIM private media asset workspace.">
     <title>{{ $pageLabel }} · {{ config('app.name', 'MAASIM') }}</title>
+    <script>
+        (function () {
+            try {
+                var p = JSON.parse(localStorage.getItem('maasim.prefs') || '{}');
+                var d = document.documentElement;
+                var t = p.theme === 'system' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p.theme;
+                if (t === 'dark') d.setAttribute('data-theme', 'dark');
+                if (p.contrast === 'more') d.setAttribute('data-contrast', 'more');
+                if (p.motion === 'reduce') d.setAttribute('data-motion', 'reduce');
+                if (p.textSize === 'large' || p.textSize === 'larger') d.setAttribute('data-text', p.textSize);
+                if (p.density === 'compact') d.setAttribute('data-density', 'compact');
+            } catch (e) {}
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body x-data="workspace" @resize.window="resize()" @keydown.escape.window="closeNavigation()" @keydown.window="trapNavigation($event)">
@@ -46,7 +62,28 @@
                     </form>
                 @endcan
                 <span class="private-label"><x-icon name="lock"/>Private workspace</span>
-                <a href="{{ route('profile.edit') }}" class="avatar" aria-label="Your profile">{{ strtoupper(\Illuminate\Support\Str::substr(auth()->user()->name, 0, 2)) }}</a>
+                <div class="account-menu" x-data="{ open: false }" @keydown.escape="open = false" @click.outside="open = false">
+                    <button type="button" class="account-menu-button" @click="open = !open" :aria-expanded="open" aria-haspopup="true" aria-controls="account-menu-panel">
+                        <span class="avatar" aria-hidden="true">{{ strtoupper(\Illuminate\Support\Str::substr(auth()->user()->name, 0, 2)) }}</span>
+                        <span class="account-menu-name">{{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</span>
+                        <x-icon name="chevron" class="account-menu-caret"/>
+                        <span class="sr-only">Account menu</span>
+                    </button>
+                    <div id="account-menu-panel" class="account-menu-panel" x-show="open" x-cloak x-transition.opacity.duration.100ms>
+                        <div class="account-menu-header">
+                            <strong>{{ auth()->user()->name }}</strong>
+                            <span>{{ auth()->user()->role->label() }}</span>
+                        </div>
+                        <a href="{{ route('profile.edit') }}" class="account-menu-item" @if(request()->routeIs('profile.*')) aria-current="page" @endif><x-icon name="user"/>Profile</a>
+                        <a href="{{ route('settings.index') }}" class="account-menu-item" @if(request()->routeIs('settings.*')) aria-current="page" @endif><x-icon name="settings"/>Settings</a>
+                        <a href="{{ route('account.edit') }}" class="account-menu-item" @if(request()->routeIs('account.*')) aria-current="page" @endif><x-icon name="shield"/>Session &amp; account</a>
+                        <div class="account-menu-divider"></div>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="account-menu-item"><x-icon name="logout"/>Log out</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </header>
         <main class="content" id="main-content" tabindex="-1">

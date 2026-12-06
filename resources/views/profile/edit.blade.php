@@ -1,11 +1,9 @@
 <x-app-layout>
-    <x-page-heading title="Account settings" description="Update your details and manage your sign-in." eyebrow="Your profile" />
+    <x-page-heading title="Profile" description="Update your name and email address." eyebrow="Your profile" />
 
     <div class="profile-grid">
         <div class="form-stack">
             <section class="panel"><div class="panel-body">@include('profile.partials.update-profile-information-form')</div></section>
-            <section class="panel"><div class="panel-body">@include('profile.partials.update-password-form')</div></section>
-            <section class="panel"><div class="panel-body">@include('profile.partials.delete-user-form')</div></section>
         </div>
         <aside class="panel">
             <div class="panel-heading"><h2>Workspace access</h2><x-icon name="shield" /></div>
@@ -22,6 +20,7 @@
                 @else
                     <p class="form-help">Your role and assignments are managed by an administrator. Contact them if a project or brand you need is missing.</p>
                 @endif
+                <a href="{{ route('account.edit') }}" class="btn btn-secondary"><x-icon name="shield"/>Session &amp; account</a>
                 <a href="{{ route('dashboard') }}" class="btn btn-secondary">Back to overview</a>
             </div>
         </aside>

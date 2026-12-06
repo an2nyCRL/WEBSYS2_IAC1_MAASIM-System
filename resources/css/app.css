@@ -2863,3 +2863,686 @@ button[aria-disabled="true"] {
     display: grid;
     gap: 8px;
 }
+
+/* Inclusive design: contrast, high-contrast and forced-colors support */
+.form-help, .muted {
+    color: #4a5b52;
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --muted: #2f3f37;
+        --line: #5b6e64;
+    }
+    a:focus-visible, button:focus-visible, summary:focus-visible,
+    input:focus-visible, select:focus-visible, textarea:focus-visible {
+        outline: 4px solid #000;
+        outline-offset: 3px;
+        box-shadow: 0 0 0 7px #fff;
+    }
+    .btn, input, select, textarea, .panel, .asset-card {
+        border-width: 2px;
+    }
+}
+
+@media (forced-colors: active) {
+    a:focus-visible, button:focus-visible, summary:focus-visible,
+    input:focus-visible, select:focus-visible, textarea:focus-visible {
+        outline: 3px solid Highlight;
+        outline-offset: 3px;
+    }
+    .btn, .tag, .asset-card, .panel, .drop-zone, input, select, textarea {
+        border: 1px solid CanvasText;
+        forced-color-adjust: auto;
+    }
+    .status-badge, .badge {
+        border: 1px solid CanvasText;
+    }
+    .skip-link:focus {
+        outline: 3px solid Highlight;
+    }
+}
+
+/* ---------- Polish: account menu, settings page, and tidier rough spots ---------- */
+
+.account-menu {
+    position: relative;
+}
+
+.account-menu-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 4px 12px 4px 5px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.account-menu-button:hover {
+    background: #edf3ef;
+}
+
+.account-menu-button .avatar {
+    width: 32px;
+    height: 32px;
+    background: var(--navy);
+    color: #fff;
+}
+
+.account-menu-caret {
+    width: 14px;
+    height: 14px;
+    transform: rotate(90deg);
+    color: var(--muted);
+}
+
+.account-menu-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 60;
+    width: 248px;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 14px 34px rgb(16 42 32 / 18%);
+}
+
+.account-menu-header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 12px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+}
+
+.account-menu-header strong {
+    font-size: .9375rem;
+    overflow-wrap: anywhere;
+}
+
+.account-menu-header span {
+    color: var(--muted);
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.account-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: .875rem;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.account-menu-item:hover, .account-menu-item[aria-current="page"] {
+    background: #edf3ef;
+}
+
+.account-menu-item .icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.account-menu-divider {
+    height: 1px;
+    margin: 4px 0;
+    background: var(--line);
+}
+
+@media (max-width: 760px) {
+    .account-menu-name, .account-menu-caret {
+        display: none;
+    }
+    .account-menu-button {
+        padding: 4px;
+    }
+}
+
+/* Settings page */
+.settings-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.settings-list {
+    display: grid;
+    gap: 22px;
+}
+
+.settings-field {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.choice {
+    position: relative;
+    display: inline-flex;
+}
+
+.choice input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.choice span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.choice input:checked + span {
+    border-color: var(--green);
+    background: var(--navy);
+    color: #fff;
+}
+
+.choice input:focus-visible + span {
+    outline: 3px solid #478166;
+    outline-offset: 3px;
+}
+
+.switch-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    cursor: pointer;
+}
+
+.switch-row input[role="switch"] {
+    appearance: none;
+    flex-shrink: 0;
+    position: relative;
+    width: 46px;
+    height: 26px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: #aebbb3;
+    cursor: pointer;
+    transition: background-color .16s;
+}
+
+.switch-row input[role="switch"]::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .16s;
+}
+
+.switch-row input[role="switch"]:checked {
+    background: var(--green);
+}
+
+.switch-row input[role="switch"]:checked::after {
+    transform: translateX(20px);
+}
+
+.switch-row input[role="switch"]:focus-visible {
+    outline: 3px solid #478166;
+    outline-offset: 3px;
+}
+
+.switch-row strong, .switch-row small {
+    display: block;
+}
+
+.switch-row small {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: .8125rem;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+@media (max-width: 900px) {
+    .settings-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Password show/hide sits inside the field */
+.password-field {
+    position: relative;
+    display: block;
+}
+
+.password-field input {
+    width: 100%;
+    padding-right: 76px;
+}
+
+.password-field .password-toggle {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--green);
+    font-size: .8125rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.password-field .password-toggle:hover {
+    background: #edf4e8;
+}
+
+/* Skip link: clear, high-contrast pill when focused */
+.skip-link {
+    background: var(--navy);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+
+.skip-link:focus {
+    outline: 3px solid var(--ochre);
+    outline-offset: 2px;
+}
+
+/* Sidebar header and phone drawer */
+.app-sidebar .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.app-sidebar .brand-word, .app-sidebar .brand-subtitle {
+    display: block;
+    white-space: nowrap;
+}
+
+.workspace-chip {
+    padding: 12px 14px;
+    border: 1px solid #355345;
+    border-radius: 10px;
+    background: rgb(255 255 255 / 4%);
+}
+
+@media (max-width: 760px) {
+    .app-sidebar .icon-button.sidebar-close {
+        display: grid;
+        place-items: center;
+        top: 22px;
+        right: 14px;
+        width: 36px;
+        height: 36px;
+        border: 1px solid #496651;
+        border-radius: 50%;
+        background: rgb(255 255 255 / 8%);
+        color: #e8f0eb;
+    }
+    .app-sidebar .icon-button.sidebar-close:hover {
+        background: rgb(255 255 255 / 16%);
+    }
+    .app-sidebar .icon-button.sidebar-close .icon {
+        width: 16px;
+        height: 16px;
+    }
+}
+
+.sidebar-bottom > .sidebar-link {
+    margin: 0 10px 10px;
+}
+
+/* "My workspace access" list reads as tidy cards */
+.assignment-list {
+    padding: 8px 10px;
+}
+
+.assignment-row {
+    margin: 4px 0;
+    padding: 14px 16px;
+    border: 1px solid #edf1ee;
+    border-radius: 10px;
+    background: #fbfcfb;
+    align-items: center;
+}
+
+.assignment-row:hover {
+    border-color: #c9d8cf;
+    background: #fff;
+}
+
+.assignment-row:last-child {
+    border-bottom: 1px solid #edf1ee;
+}
+
+.assignment-row strong {
+    font-size: .9375rem;
+}
+
+.assignment-row a.text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid #c9d8cf;
+    border-radius: 999px;
+    background: #fff;
+    font-size: .8125rem;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.assignment-row a.text-link:hover {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+}
+
+/* Preferences chosen on the Settings page */
+html[data-text="large"] {
+    font-size: 112.5%;
+}
+
+html[data-text="larger"] {
+    font-size: 125%;
+}
+
+html[data-density="compact"] .panel-body {
+    padding: 14px 18px;
+}
+
+html[data-density="compact"] .assignment-row {
+    padding: 8px 14px;
+}
+
+html[data-density="compact"] .data-table td, html[data-density="compact"] .data-table th {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+}
+
+html[data-contrast="more"] {
+    --muted: #2f3f37;
+    --line: #5b6e64;
+}
+
+html[data-contrast="more"] a:focus-visible, html[data-contrast="more"] button:focus-visible,
+html[data-contrast="more"] summary:focus-visible, html[data-contrast="more"] input:focus-visible,
+html[data-contrast="more"] select:focus-visible, html[data-contrast="more"] textarea:focus-visible {
+    outline: 4px solid #000;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 7px #fff;
+}
+
+html[data-contrast="more"] .btn, html[data-contrast="more"] input, html[data-contrast="more"] select,
+html[data-contrast="more"] textarea, html[data-contrast="more"] .panel, html[data-contrast="more"] .asset-card,
+html[data-contrast="more"] .choice span, html[data-contrast="more"] .account-menu-panel {
+    border-width: 2px;
+    border-color: #2f3f37;
+}
+
+html[data-contrast="more"] .form-help, html[data-contrast="more"] .muted {
+    color: #1f2d26;
+}
+
+/* ---------- Dark theme (Settings > Display > Theme) ---------- */
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #0d1612;
+    --surface: #16231d;
+    --ink: #e4eee8;
+    --muted: #9db3a6;
+    --line: #2c4036;
+    --green: #7fd3a8;
+    --red: #ff9aa0;
+}
+
+html[data-theme="dark"] body {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+    background-color: #16231d;
+    color: var(--ink);
+    border-color: #3a5246;
+}
+
+html[data-theme="dark"] ::placeholder {
+    color: #7f9588;
+}
+
+html[data-theme="dark"] .btn-primary {
+    background: #2e7a56 !important;
+    border-color: #2e7a56 !important;
+    color: #fff;
+}
+
+html[data-theme="dark"] .btn-primary:hover {
+    background: #3a8f67 !important;
+    border-color: #3a8f67 !important;
+}
+
+html[data-theme="dark"] .choice input:checked + span {
+    background: #2e7a56;
+    border-color: #7fd3a8;
+}
+
+html[data-theme="dark"] .switch-row input[role="switch"] {
+    background: #4a5f54;
+}
+
+html[data-theme="dark"] .switch-row input[role="switch"]:checked {
+    background: #2e7a56;
+}
+
+html[data-theme="dark"] .skip-link {
+    background: #e4eee8;
+    color: #0d1612;
+}
+
+html[data-theme="dark"] a:focus-visible,
+html[data-theme="dark"] button:focus-visible,
+html[data-theme="dark"] summary:focus-visible {
+    outline-color: #9fe0bd;
+}
+
+html[data-theme="dark"] .asset-card, html[data-theme="dark"] .panel, html[data-theme="dark"] .stat-card {
+    border-color: #2c4036;
+}
+
+html[data-theme="dark"] .account-menu-panel {
+    box-shadow: 0 14px 34px rgb(0 0 0 / 55%);
+}
+
+html[data-theme="dark"] .asset-preview-placeholder {
+    background: #1b2b24;
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .account-menu-button,
+html[data-theme="dark"] .account-menu-panel,
+html[data-theme="dark"] .asset-card,
+html[data-theme="dark"] .auth-page,
+html[data-theme="dark"] .choice span,
+html[data-theme="dark"] .data-table tbody tr:hover,
+html[data-theme="dark"] .drop-zone,
+html[data-theme="dark"] .file-selection,
+html[data-theme="dark"] .icon-button,
+html[data-theme="dark"] .library-toolbar,
+html[data-theme="dark"] .mobile-menu-button,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .panel-footer,
+html[data-theme="dark"] .pdf-preview-actions,
+html[data-theme="dark"] .review-card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .tag-option,
+html[data-theme="dark"] .token-reveal code,
+html[data-theme="dark"] .token-value,
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .view-switch,
+html[data-theme="dark"] body {
+    background: #16231d !important;
+}
+
+html[data-theme="dark"] .account-menu-button:hover,
+html[data-theme="dark"] .account-menu-item:hover,
+html[data-theme="dark"] .account-menu-item[aria-current="page"],
+html[data-theme="dark"] .activity-symbol,
+html[data-theme="dark"] .bar-track,
+html[data-theme="dark"] .btn-secondary:hover,
+html[data-theme="dark"] .data-table th,
+html[data-theme="dark"] .drop-zone.is-dragging,
+html[data-theme="dark"] .drop-zone:hover,
+html[data-theme="dark"] .empty-state-icon,
+html[data-theme="dark"] .icon-button:hover,
+html[data-theme="dark"] .password-field .password-toggle:hover,
+html[data-theme="dark"] .password-toggle:hover,
+html[data-theme="dark"] .published-version,
+html[data-theme="dark"] .review-card-type,
+html[data-theme="dark"] .tag,
+html[data-theme="dark"] .topbar-search input,
+html[data-theme="dark"] .version-number {
+    background: #1b2b24 !important;
+}
+
+html[data-theme="dark"] .btn-secondary,
+html[data-theme="dark"] .field-input,
+html[data-theme="dark"] input[type=date],
+html[data-theme="dark"] input[type=datetime-local],
+html[data-theme="dark"] input[type=email],
+html[data-theme="dark"] input[type=number],
+html[data-theme="dark"] input[type=password],
+html[data-theme="dark"] input[type=search],
+html[data-theme="dark"] input[type=text],
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+    background: #16231d !important;
+    border-color: #2c4036;
+    color: #cfe6d8;
+}
+
+html[data-theme="dark"] .btn-danger {
+    background: #1b2b24 !important;
+    border-color: #2c4036;
+    color: #cfe6d8;
+    color: #ff9aa0;
+}
+
+html[data-theme="dark"] .btn-danger:hover,
+html[data-theme="dark"] .drop-zone .upload-icon,
+html[data-theme="dark"] .stat-card.is-highlight .stat-icon {
+    background: #243a30 !important;
+}
+
+html[data-theme="dark"] .badge,
+html[data-theme="dark"] .badge-active,
+html[data-theme="dark"] .badge-approved,
+html[data-theme="dark"] .badge-draft,
+html[data-theme="dark"] .badge-pending,
+html[data-theme="dark"] .stat-icon,
+html[data-theme="dark"] .version-note,
+html[data-theme="dark"] .view-switch button[aria-pressed="true"] {
+    background: #1b2b24 !important;
+    color: #cfe6d8;
+}
+
+html[data-theme="dark"] .project-context,
+html[data-theme="dark"] .stat-card.is-highlight,
+html[data-theme="dark"] .token-reveal {
+    background: #1b2b24 !important;
+    border-color: #2c4036;
+}
+
+html[data-theme="dark"] .activity-row,
+html[data-theme="dark"] .asset-card-bottom,
+html[data-theme="dark"] .assignment-row,
+html[data-theme="dark"] .assignment-row:last-child,
+html[data-theme="dark"] .bar-row,
+html[data-theme="dark"] .data-table td,
+html[data-theme="dark"] .inline-editor > summary {
+    border-color: #2c4036;
+}
+
+html[data-theme="dark"] .filter-chip,
+html[data-theme="dark"] .notice,
+html[data-theme="dark"] .notice-error,
+html[data-theme="dark"] .notice-neutral,
+html[data-theme="dark"] .notice-warning {
+    background: #1b2b24 !important;
+    border-color: #2c4036;
+    color: #cfe6d8;
+}
+
+html[data-theme="dark"] .badge-archived,
+html[data-theme="dark"] .badge-expired,
+html[data-theme="dark"] .badge-inactive,
+html[data-theme="dark"] .badge-rejected {
+    background: #243a30 !important;
+    color: #cfe6d8;
+}
+
+html[data-theme="dark"] .assignment-row,
+html[data-theme="dark"] .assignment-row a.text-link,
+html[data-theme="dark"] .assignment-row:hover,
+html[data-theme="dark"] .empty-state {
+    background: #16231d !important;
+    border-color: #2c4036;
+}

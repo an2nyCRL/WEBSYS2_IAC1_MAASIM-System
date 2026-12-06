@@ -26,6 +26,25 @@ class ModelRelationshipsTest extends TestCase
         $this->assertSame(2, $designer->projects()->count());
     }
 
+    public function test_client_designer_asset_has_many_through_follows_the_proposal_path(): void
+    {
+        $client = Client::factory()->create();
+        $otherClient = Client::factory()->create();
+        $designer = User::factory()->leadDesigner()->create(['client_id' => $client->id]);
+        $outsider = User::factory()->leadDesigner()->create(['client_id' => $otherClient->id]);
+
+        $project = Project::factory()->for($client)->for(Brand::factory()->for($client))->create();
+        $otherProject = Project::factory()->for($otherClient)->for(Brand::factory()->for($otherClient))->create();
+
+        $own = Asset::factory()->for($project)->for($client)->for($designer, 'designer')->create();
+        Asset::factory()->for($otherProject)->for($otherClient)->for($outsider, 'designer')->create();
+        // A home designer's work for another client must not leak into this client's path.
+        Asset::factory()->for($otherProject)->for($otherClient)->for($designer, 'designer')->create();
+
+        $this->assertSame([$own->id], $client->designerAssets()->pluck('assets.id')->all());
+        $this->assertSame(1, $client->designers()->count());
+    }
+
     public function test_tags_can_be_shared_by_assets_and_each_asset_can_have_multiple_tags(): void
     {
         $shared = Tag::factory()->create(['name' => '  PRINT-READY ']);

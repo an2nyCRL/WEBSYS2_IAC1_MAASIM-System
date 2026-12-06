@@ -7,6 +7,20 @@
     <meta name="theme-color" content="#15382e">
     <meta name="description" content="MAASIM media asset library and approval workspace.">
     <title>{{ config('app.name', 'MAASIM') }} · {{ request()->routeIs('login') ? 'Sign in' : (request()->routeIs('register') ? 'Create account' : 'Account access') }}</title>
+    <script>
+        (function () {
+            try {
+                var p = JSON.parse(localStorage.getItem('maasim.prefs') || '{}');
+                var d = document.documentElement;
+                var t = p.theme === 'system' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p.theme;
+                if (t === 'dark') d.setAttribute('data-theme', 'dark');
+                if (p.contrast === 'more') d.setAttribute('data-contrast', 'more');
+                if (p.motion === 'reduce') d.setAttribute('data-motion', 'reduce');
+                if (p.textSize === 'large' || p.textSize === 'larger') d.setAttribute('data-text', p.textSize);
+                if (p.density === 'compact') d.setAttribute('data-density', 'compact');
+            } catch (e) {}
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>

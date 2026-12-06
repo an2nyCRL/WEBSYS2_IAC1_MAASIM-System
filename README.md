@@ -439,3 +439,44 @@ For an actual server, point the web root at **public/**, configure the Supabase 
 The local **serve.php** helper is for development and demonstrations. Server upload/request limits must be configured to match the application's 50 MiB file limit when using Apache, Nginx, or PHP-FPM.
 
 MAASIM provides asset storage, governance, reports, and distribution. It does not edit images/videos, purchase advertisements, or automatically remove copies of files that a recipient has already downloaded.
+
+## Shared media files (Supabase Storage)
+
+By default files are stored on the local private disk, so each laptop only has its own files.
+To share files with the whole team:
+
+1. `composer update league/flysystem-aws-s3-v3` (adds the S3 driver and refreshes `composer.lock`).
+2. In Supabase, create a **private** bucket and generate S3 credentials (Project Settings > Storage).
+3. In `.env` set `MEDIA_DISK=supabase` and the `SUPABASE_STORAGE_*` values (see `.env.supabase.example`).
+4. Run `php artisan migrate:fresh --seed`, or, on a database that is already seeded,
+   `php artisan maasim:restore-demo-files` to upload any missing sample files.
+
+For local-only use, keep `MEDIA_DISK=local` and run `php artisan maasim:restore-demo-files` once per machine.
+
+## Accessibility
+
+MAASIM is built with an inclusive-UI baseline:
+
+- Skip links on the app and sign-in layouts, and a labelled `main` landmark.
+- `lang` set on every page; labelled form fields with `aria-describedby` hints and `aria-invalid` errors.
+- Success and error messages use `role="status"` / `role="alert"` so they are announced.
+- Visible `:focus-visible` outlines, keyboard-operable upload drop zone, 44px touch targets.
+- Optional **alt text** on every asset, used for image previews and cards (falls back to the title).
+- `prefers-reduced-motion`, `prefers-contrast`, and `forced-colors` (Windows High Contrast) styles.
+- Charts carry text labels so they are not colour-only.
+- Automated checks live in `tests/Feature/InclusiveUiTest.php`. Still do a keyboard-only pass and run Lighthouse or axe before demos.
+
+## Settings
+
+Every signed-in role (including accounts still waiting for a role) has **Settings** in the account menu at the top right and in the sidebar. It lets people choose text size, density, high contrast, and reduced motion. Choices are saved in the browser (`localStorage`) and apply on the next page load. After pulling CSS or JS changes, run `npm run build` and hard-refresh the browser so the new styles load.
+
+## Password reset emails
+
+By default `MAIL_MAILER=log`, so no email is sent: the reset link is written to `storage/logs/laravel.log`
+(open it and copy the newest `/reset-password/...` URL). To send real email, set the `MAIL_*` SMTP values shown in
+`.env.example`, then run `php artisan config:clear`. With a remote Supabase database, pages that touch the session,
+cache, and password-reset tables make several network round trips, so they are slower than on a local database.
+
+Mail settings tips: use `MAIL_SCHEME=smtp` (or leave it out) for port 587, and `MAIL_SCHEME=smtps` for port 465; `tls` is not a valid value.
+Put a Gmail App Password in quotes (it contains spaces), then run `php artisan config:clear`. If sending fails, the page shows a friendly
+error and the real reason is in `storage/logs/laravel.log`.

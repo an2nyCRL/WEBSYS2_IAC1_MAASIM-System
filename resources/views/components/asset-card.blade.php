@@ -9,9 +9,9 @@
 <a href="{{ route('assets.show', $asset) }}" {{ $attributes->merge(['class' => 'asset-card']) }} aria-label="View {{ $asset->title }}">
     <div class="asset-visual" x-data="{ previewFailed: false }">
         @if($version && $fileType === 'image')
-            <img src="{{ route('versions.preview', $version) }}" alt="" loading="lazy" x-show="!previewFailed" x-on:error="previewFailed = true">
+            <img src="{{ route('versions.preview', $version) }}"  alt="{{ $asset->alt_text ?: $asset->title }}" loading="lazy" x-show="!previewFailed" x-on:error="previewFailed = true">
             <div class="asset-preview-placeholder" x-show="previewFailed" x-cloak>
-                <x-icon name="image"/><p>Image preview unavailable</p><small>Open asset for file details</small>
+                <x-icon name="image"/><p>Image could not be loaded</p><small>Open the asset for details, or ask an administrator to check the file.</small>
             </div>
         @else
             <div class="asset-preview-placeholder">

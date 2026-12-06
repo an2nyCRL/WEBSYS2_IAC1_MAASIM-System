@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Support\MediaStorage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAssetRequest;
 use App\Http\Requests\UploadVersionRequest;
@@ -149,6 +150,7 @@ class AssetController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:3000'],
+            'alt_text' => ['nullable', 'string', 'max:300'],
             'project_id' => ['sometimes', 'integer', Rule::in([$asset->project_id])],
             'tags' => ['sometimes', 'array', 'max:12'],
             'tags.*' => ['integer', 'distinct', 'exists:tags,id'],
@@ -165,7 +167,7 @@ class AssetController extends Controller
                 $draft = $asset->versions()->findOrFail($data['draft_version_id']);
                 $workflow->updateDraft($request->user(), $draft, $data, $request->file('file'));
             }
-            $asset->update(['title' => $data['title'], 'description' => $data['description'] ?? null]);
+            $asset->update(['title' => $data['title'], 'description' => $data['description'] ?? null, 'alt_text' => $data['alt_text'] ?? null]);
             $asset->tags()->sync($data['tags'] ?? []);
             $asset->activities()->create(['user_id' => $request->user()->id, 'action' => 'metadata_updated', 'description' => 'Updated the asset title, description, or tags.']);
         });
@@ -177,10 +179,10 @@ class AssetController extends Controller
     {
         Gate::authorize('download', $asset);
         $version = $asset->currentVersion;
-        abort_unless($version && Storage::disk('local')->exists($version->file_path), 404, 'This file is unavailable.');
+        abort_unless($version && MediaStorage::exists($version->file_path), 404, 'This file is unavailable.');
         $asset->activities()->create(['asset_version_id' => $version->id, 'user_id' => $request->user()->id, 'action' => 'download', 'description' => 'Downloaded the current approved version.']);
 
-        return Storage::disk('local')->download($version->file_path, $version->original_name, [
+        return MediaStorage::disk()->download($version->file_path, $version->original_name, [
             'Content-Type' => $version->mime_type,
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',

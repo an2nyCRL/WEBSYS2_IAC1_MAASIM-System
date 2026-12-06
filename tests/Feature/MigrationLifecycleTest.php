@@ -19,7 +19,7 @@ class MigrationLifecycleTest extends TestCase
         $asset = Asset::factory()->approved()->create(['title' => 'Preserved client artwork']);
         $userCount = DB::table('users')->count();
 
-        $this->artisan('migrate:rollback', ['--step' => 2, '--force' => true])->assertExitCode(0);
+        $this->artisan('migrate:rollback', ['--step' => 3, '--force' => true])->assertExitCode(0);
 
         $this->assertFalse(Schema::hasTable('asset_versions'));
         $this->assertFalse(Schema::hasColumn('assets', 'archived_at'));

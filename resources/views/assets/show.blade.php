@@ -64,8 +64,8 @@
                 <div class="detail-preview">
                     @if($version && $version->file_type === 'image')
                         <div class="image-preview" x-data="{ previewFailed: false }">
-                            <img src="{{ route('versions.preview', $version) }}" alt="Preview of {{ $asset->title }}" x-show="!previewFailed" x-on:error="previewFailed = true">
-                            <div class="asset-preview-placeholder" x-show="previewFailed" x-cloak><x-icon name="image"/><p>Preview unavailable</p><small>Ask the project manager to check that this file is available.</small></div>
+                            <img src="{{ route('versions.preview', $version) }}" alt="{{ $asset->alt_text ?: 'Preview of '.$asset->title }}" x-show="!previewFailed" x-on:error="previewFailed = true">
+                            <div class="asset-preview-placeholder" x-show="previewFailed" x-cloak><x-icon name="image"/><p>Image could not be loaded</p><small>The file may be missing from storage. Try refreshing the page, or ask the project manager or an administrator to check it.</small></div>
                         </div>
                     @elseif($version && $version->file_type === 'video')
                         <video controls preload="metadata" src="{{ route('versions.preview', $version) }}" aria-label="Preview of {{ $asset->title }}"></video>

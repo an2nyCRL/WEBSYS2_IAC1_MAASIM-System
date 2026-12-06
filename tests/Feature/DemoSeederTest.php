@@ -33,19 +33,20 @@ class DemoSeederTest extends TestCase
         $this->assertSame(20, Brand::count());
         $this->assertSame(50, User::count());
         $this->assertSame(100, Project::count());
-        $this->assertSame(300, Asset::count());
-        $this->assertSame(100, Asset::where('file_type', 'image')->count());
-        $this->assertSame(100, Asset::where('file_type', 'pdf')->count());
-        $this->assertSame(100, Asset::where('file_type', 'video')->count());
+        $this->assertSame(1000, Asset::count());
+        $this->assertSame(600, Asset::where('file_type', 'image')->count());
+        $this->assertSame(200, Asset::where('file_type', 'pdf')->count());
+        $this->assertSame(200, Asset::where('file_type', 'video')->count());
         $this->assertSame(40, Tag::count());
-        $this->assertSame(620, AssetActivity::count());
-        $this->assertSame(900, DB::table('asset_tag')->count());
+        $this->assertGreaterThanOrEqual(2000, AssetActivity::count());
+        $this->assertSame(3000, DB::table('asset_tag')->count());
         $this->assertGreaterThan(0, Asset::where('status', 'pending')->count());
         $this->assertGreaterThan(0, Asset::where('status', 'draft')->count());
         $this->assertGreaterThan(0, Asset::where('status', 'rejected')->count());
         $this->assertGreaterThan(0, Asset::whereNotNull('current_version_id')->count());
         $this->assertGreaterThanOrEqual(1000, User::count() + Client::count() + Brand::count() + Project::count() + Asset::count() + AssetVersion::count() + AssetActivity::count() + Tag::count());
-        $this->assertGreaterThanOrEqual(320, AssetVersion::count());
+        $this->assertGreaterThanOrEqual(1000, AssetVersion::count());
+        $this->assertGreaterThan(0, Client::query()->first()->designerAssets()->count());
         $this->assertFalse(Asset::whereHas('project', fn (Builder $query) => $query->whereColumn('projects.client_id', '!=', 'assets.client_id'))->exists());
 
         foreach (AssetVersion::query()->distinct()->pluck('file_path') as $path) {
@@ -59,10 +60,10 @@ class DemoSeederTest extends TestCase
 
         $manager = User::where('email', 'manager@maasim.test')->firstOrFail();
         $this->assertSame(30, $manager->managedProjects()->count());
-        $this->assertSame(90, Asset::visibleTo($manager)->count());
+        $this->assertSame(300, Asset::visibleTo($manager)->count());
         $this->assertSame(0, Project::whereNull('account_manager_id')->count());
         $this->actingAs($manager)->get('/projects')->assertOk()->assertViewHas('projects', fn ($projects) => $projects->total() === 30);
-        $this->get('/assets')->assertOk()->assertViewHas('assets', fn ($assets) => $assets->total() === 90);
+        $this->get('/assets')->assertOk()->assertViewHas('assets', fn ($assets) => $assets->total() === 300);
 
         $representative = User::where('email', 'client@maasim.test')->firstOrFail();
         $this->assertSame(1, $representative->brands()->count());

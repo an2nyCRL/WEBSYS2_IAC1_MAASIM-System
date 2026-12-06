@@ -47,6 +47,12 @@
         <textarea id="description" name="description" rows="3" maxlength="3000" @error('description') aria-invalid="true" @enderror placeholder="Add context, requested changes, or intended use.">{{ old('description', $asset->description ?? '') }}</textarea>
         @error('description')<p class="field-error">{{ $message }}</p>@enderror
     </div>
+    <div class="form-field">
+        <label for="alt-text" class="form-label">Alt text for screen readers <span class="muted font-normal">(optional)</span></label>
+        <textarea id="alt-text" name="alt_text" rows="2" maxlength="300" aria-describedby="alt-text-help" @error('alt_text') aria-invalid="true" @enderror placeholder="e.g. Green coffee-cup logo on a cream background">{{ old('alt_text', $asset->alt_text ?? '') }}</textarea>
+        <p id="alt-text-help" class="form-help">Describe what the image shows for people who cannot see it. If left blank, the asset title is used.</p>
+        @error('alt_text')<p class="field-error">{{ $message }}</p>@enderror
+    </div>
     <fieldset class="form-field" x-data="{ query: '' }">
         <legend class="form-label">Tags <span class="muted font-normal">(optional)</span></legend>
         <p class="form-help">Choose up to 12 labels to help others find this asset.</p>

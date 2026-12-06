@@ -49,7 +49,7 @@
             <a href="{{ route('profile.edit') }}" class="avatar" aria-label="Edit profile">{{ strtoupper(\Illuminate\Support\Str::substr(auth()->user()->name, 0, 2)) }}</a>
             <a href="{{ route('profile.edit') }}" class="flex-1 min-w-0">
                 <div class="sidebar-profile-name">{{ auth()->user()->name }}</div>
-                <div class="sidebar-profile-role">Profile & settings</div>
+                <div class="sidebar-profile-role">View profile</div>
             </a>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

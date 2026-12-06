@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\MediaStorage;
 use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\AssetVersion;
@@ -42,7 +43,7 @@ class AssetWorkflow
         try {
             return DB::transaction(function () use ($user, $project, $data, $metadata): Asset {
                 DB::afterRollBack(function () use ($metadata): void {
-                    Storage::disk('local')->delete($metadata['file_path']);
+                    MediaStorage::disk()->delete($metadata['file_path']);
                 });
 
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
@@ -57,6 +58,7 @@ class AssetWorkflow
                     'user_id' => $user->id,
                     'title' => $data['title'],
                     'description' => $data['description'] ?? null,
+                    'alt_text' => $data['alt_text'] ?? null,
                     'file_path' => $metadata['file_path'],
                     'file_type' => $metadata['file_type'],
                     'mime_type' => $metadata['mime_type'],
@@ -86,7 +88,7 @@ class AssetWorkflow
                 return $asset->load(['latestVersion', 'currentVersion', 'tags', 'project.brand', 'designer']);
             });
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($metadata['file_path']);
+            MediaStorage::disk()->delete($metadata['file_path']);
 
             throw $exception;
         }
@@ -106,7 +108,7 @@ class AssetWorkflow
         try {
             $version = DB::transaction(function () use ($user, $asset, $data, $metadata): AssetVersion {
                 DB::afterRollBack(function () use ($metadata): void {
-                    Storage::disk('local')->delete($metadata['file_path']);
+                    MediaStorage::disk()->delete($metadata['file_path']);
                 });
 
                 $lockedAsset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
@@ -156,7 +158,7 @@ class AssetWorkflow
             });
 
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($metadata['file_path']);
+            MediaStorage::disk()->delete($metadata['file_path']);
 
             throw $exception;
         }
@@ -219,7 +221,7 @@ class AssetWorkflow
             DB::transaction(function () use ($user, $version, $validated, $expiresAt, $metadata): void {
                 if ($metadata) {
                     DB::afterRollBack(function () use ($metadata): void {
-                        Storage::disk('local')->delete($metadata['file_path']);
+                        MediaStorage::disk()->delete($metadata['file_path']);
                     });
                 }
 
@@ -253,7 +255,7 @@ class AssetWorkflow
                         try {
                             if (! AssetVersion::query()->where('file_path', $oldPath)->exists()
                                 && ! Asset::query()->where('file_path', $oldPath)->exists()) {
-                                Storage::disk('local')->delete($oldPath);
+                                MediaStorage::disk()->delete($oldPath);
                             }
                         } catch (Throwable $exception) {
                             report($exception);
@@ -263,7 +265,7 @@ class AssetWorkflow
             });
         } catch (Throwable $exception) {
             if ($metadata) {
-                Storage::disk('local')->delete($metadata['file_path']);
+                MediaStorage::disk()->delete($metadata['file_path']);
             }
 
             throw $exception;
@@ -293,7 +295,7 @@ class AssetWorkflow
                 throw ValidationException::withMessages(['expires_at' => 'Expired usage rights cannot be approved for distribution.']);
             }
 
-            if (! Storage::disk('local')->exists($lockedVersion->file_path)) {
+            if (! MediaStorage::exists($lockedVersion->file_path)) {
                 throw ValidationException::withMessages(['file' => 'The stored file is missing. Request a replacement before approving.']);
             }
 
@@ -409,7 +411,7 @@ class AssetWorkflow
             ]);
         }
 
-        $path = $file->store('assets', 'local');
+        $path = $file->store('assets', MediaStorage::diskName());
 
         if (! is_string($path) || $path === '') {
             throw new RuntimeException('The media file could not be stored.');

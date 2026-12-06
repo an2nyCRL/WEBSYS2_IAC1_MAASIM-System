@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\MediaStorage;
 use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\AssetActivity;
@@ -22,6 +23,7 @@ class DatabaseSeeder extends Seeder
     {
         if (User::query()->exists() || Client::query()->exists()) {
             $this->command?->warn('Demo seeding skipped: this database already contains records. Use a separate empty database for the demo.');
+            $this->command?->line('Missing sample images? Run: php artisan maasim:restore-demo-files');
 
             return;
         }
@@ -29,7 +31,7 @@ class DatabaseSeeder extends Seeder
         $manifest = json_decode(file_get_contents(database_path('seed-assets/manifest.json')), true, flags: JSON_THROW_ON_ERROR);
 
         foreach ($manifest as $sample) {
-            Storage::disk('local')->put('assets/demo/'.$sample['filename'], file_get_contents(database_path('seed-assets/'.$sample['filename'])));
+            MediaStorage::disk()->put('assets/demo/'.$sample['filename'], file_get_contents(database_path('seed-assets/'.$sample['filename'])));
         }
 
         $this->command?->info('MAASIM demo: creating people, clients, brands, tags, and project assignments...');
@@ -80,9 +82,12 @@ class DatabaseSeeder extends Seeder
                 ['Common Ground Group', 'Common Ground', 'Hearth & Table'],
             ];
             $campaigns = ['Brand identity', 'Summer campaign', 'Product launch', 'Social collection', 'Holiday campaign'];
-            $formats = ['Identity artwork', 'Brand guidelines', 'Motion teaser'];
+            $formats = ['Identity artwork', 'Brand guidelines', 'Motion teaser', 'Social banner', 'Poster layout', 'Packaging mockup', 'Email header', 'Billboard artwork', 'Usage guide', 'Promo video'];
+            $pdfSlots = [1, 8];
+            $videoSlots = [2, 9];
             $projectPlans = [];
             $projectRows = [];
+            $createdClients = [];
             $brandNumber = 0;
             $timestamp = now()->toDateTimeString();
 
@@ -94,6 +99,13 @@ class DatabaseSeeder extends Seeder
                     'account_manager_id' => $accountManager->id,
                     'contact_email' => 'team'.($clientNumber + 1).'@example.test',
                 ]);
+                $createdClients[$clientNumber] = $client;
+
+                // Home designers: the Client -> Designer (User) -> Asset has-many-through path.
+                $homeDesigners = $designers->filter(fn ($d, $i) => $i % count($accounts) === $clientNumber)->values();
+                foreach ($homeDesigners as $homeDesigner) {
+                    $homeDesigner->update(['client_id' => $client->id]);
+                }
 
                 foreach ([$firstBrand, $secondBrand] as $brandOffset => $brandName) {
                     $brand = Brand::factory()->for($client)->create([
@@ -110,7 +122,7 @@ class DatabaseSeeder extends Seeder
                     }
 
                     foreach ($campaigns as $campaignNumber => $campaignName) {
-                        $projectDesigner = $designers[($brandNumber * 5 + $campaignNumber) % $designers->count()];
+                        $projectDesigner = $homeDesigners[($brandOffset * 5 + $campaignNumber) % $homeDesigners->count()];
                         $secondaryDesigner = $designers[($brandNumber + $campaignNumber + 7) % $designers->count()];
                         $name = $brandName.' - '.$campaignName;
                         $project = Project::factory()->for($client)->for($brand)->make([
@@ -144,7 +156,7 @@ class DatabaseSeeder extends Seeder
             }
 
             $this->insertBatches('project_user', $designerAssignments);
-            $this->command?->info('MAASIM demo: 100 projects assigned; preparing 300 assets (100 images, 100 PDFs, 100 videos)...');
+            $this->command?->info('MAASIM demo: 100 projects assigned; preparing 1,000 assets (600 images, 200 PDFs, 200 videos)...');
 
             $assetPlans = [];
             $assetRows = [];
@@ -156,24 +168,27 @@ class DatabaseSeeder extends Seeder
 
                 foreach ($formats as $formatSlot => $formatName) {
                     $assetNumber++;
+                    $isPdf = in_array($formatSlot, $pdfSlots, true);
+                    $isVideo = in_array($formatSlot, $videoSlots, true);
                     $sampleIndex = match (true) {
-                        $formatSlot === 1 => 12 + ($campaignNumber % 2),
-                        $formatSlot === 2 => 14,
-                        $plan['clientNumber'] === 8 => 8 + $plan['brandOffset'],
-                        $plan['clientNumber'] === 9 => 10 + $plan['brandOffset'],
-                        default => $plan['clientNumber'],
+                        $isPdf => 12 + (($campaignNumber + $formatSlot) % 2),
+                        $isVideo => 14,
+                        $formatSlot === 0 && $plan['clientNumber'] === 8 => 8 + $plan['brandOffset'],
+                        $formatSlot === 0 && $plan['clientNumber'] === 9 => 10 + $plan['brandOffset'],
+                        $formatSlot === 0 => $plan['clientNumber'],
+                        default => ($plan['brandNumber'] + $formatSlot) % 12,
                     };
                     $sample = $manifest[$sampleIndex];
-                    $state = match ($formatSlot) {
-                        0 => match ($campaignNumber) {
+                    $state = match (true) {
+                        $isPdf => $campaignNumber % 2 === 0 ? 'approved' : 'rejected',
+                        $isVideo => $campaignNumber === 1 ? 'pending' : 'approved',
+                        default => match (($campaignNumber + $formatSlot) % 5) {
                             1 => 'pending',
                             2 => 'draft',
                             3 => 'expired',
                             4 => 'rejected',
                             default => 'approved',
                         },
-                        1 => $campaignNumber % 2 === 0 ? 'approved' : 'rejected',
-                        default => $campaignNumber === 1 ? 'pending' : 'approved',
                     };
                     $revision = $state === 'approved' && $assetNumber % 15 === 0;
                     $factory = Asset::factory()
@@ -218,7 +233,7 @@ class DatabaseSeeder extends Seeder
                         'tags' => [
                             $tagIds[pathinfo($sample['filename'], PATHINFO_EXTENSION)],
                             $seasonTags[$campaignNumber],
-                            $tagIds[$formatSlot === 2 ? 'teaser' : ($formatSlot === 1 ? 'brand guide' : 'brand launch')],
+                            $tagIds[$isVideo ? 'teaser' : ($isPdf ? 'brand guide' : 'brand launch')],
                         ],
                         'designer_id' => $plan['projectDesigner']->id,
                         'manager_id' => $plan['accountManager']->id,
@@ -346,11 +361,11 @@ class DatabaseSeeder extends Seeder
             }
 
             $this->insertBatches('asset_activities', $activityRows);
-            $modelCount = 50 + 10 + 20 + 100 + count($assetRows) + count($versionRows) + count($activityRows) + count($tagIds);
+            $modelCount = User::count() + 10 + 20 + 100 + count($assetRows) + count($versionRows) + count($activityRows) + count($tagIds);
             $this->command?->info('MAASIM demo: prepared '.$modelCount.' model records (plus '.count($tagLinks).' tag links) and committing the transaction...');
         });
 
-        $this->command?->info('MAASIM demo ready: 50 users, 10 clients, 20 brands, 100 projects, 300 assets, 320 versions, 620 activities, 40 tags (1,460 model records), and real private sample files.');
+        $this->command?->info('MAASIM demo ready: 50 users, 10 clients, 20 brands, 100 projects, '.Asset::count().' assets, '.AssetVersion::count().' versions, '.AssetActivity::count().' activities, 40 tags ('.(User::count() + Client::count() + Brand::count() + Project::count() + Asset::count() + AssetVersion::count() + AssetActivity::count() + Tag::count()).' model records), and sample files.');
         $this->command?->info('Demo account password: MaasimDemo!2026');
     }
 

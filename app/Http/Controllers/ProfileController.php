@@ -25,6 +25,17 @@ class ProfileController extends Controller
     }
 
     /**
+     * Display password, session, and account removal options.
+     */
+    public function account(Request $request): View
+    {
+        return view('profile.account', [
+            'user' => $request->user(),
+            'canDeleteAccount' => $this->canDeleteAccount($request->user()),
+        ]);
+    }
+
+    /**
      * Update the user's profile information.
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse

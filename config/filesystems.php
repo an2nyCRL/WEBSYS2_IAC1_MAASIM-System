@@ -28,6 +28,11 @@ return [
     |
     */
 
+    /*
+    | Disk used for uploaded and seeded media files (MEDIA_DISK=local or supabase).
+    */
+    'media_disk' => env('MEDIA_DISK', 'local'),
+
     'disks' => [
 
         'local' => [
@@ -44,6 +49,20 @@ return [
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
             'visibility' => 'public',
             'throw' => false,
+            'report' => false,
+        ],
+
+        // Supabase Storage through its S3-compatible endpoint (private bucket).
+        'supabase' => [
+            'driver' => 's3',
+            'key' => env('SUPABASE_STORAGE_KEY'),
+            'secret' => env('SUPABASE_STORAGE_SECRET'),
+            'region' => env('SUPABASE_STORAGE_REGION', 'us-east-1'),
+            'bucket' => env('SUPABASE_STORAGE_BUCKET', 'maasim-media'),
+            'endpoint' => env('SUPABASE_STORAGE_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'visibility' => 'private',
+            'throw' => true,
             'report' => false,
         ],
 

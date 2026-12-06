@@ -41,6 +41,52 @@ Alpine.data('workspace', () => ({
     },
 }));
 
+Alpine.data('preferences', () => ({
+    prefs: { theme: 'light', textSize: 'normal', density: 'comfortable', contrast: 'standard', motion: 'standard' },
+    highContrast: false,
+    reduceMotion: false,
+    message: '',
+    init() {
+        try {
+            Object.assign(this.prefs, JSON.parse(localStorage.getItem('maasim.prefs') || '{}'));
+        } catch {}
+        this.highContrast = this.prefs.contrast === 'more';
+        this.reduceMotion = this.prefs.motion === 'reduce';
+        window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+            if (this.prefs.theme === 'system') this.apply();
+        });
+    },
+    apply() {
+        const root = document.documentElement;
+        const set = (name, value, on) => on ? root.setAttribute(name, value) : root.removeAttribute(name);
+        const dark = this.prefs.theme === 'dark'
+            || (this.prefs.theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+        set('data-theme', 'dark', dark);
+        set('data-contrast', 'more', this.prefs.contrast === 'more');
+        set('data-motion', 'reduce', this.prefs.motion === 'reduce');
+        set('data-text', this.prefs.textSize, ['large', 'larger'].includes(this.prefs.textSize));
+        set('data-density', 'compact', this.prefs.density === 'compact');
+    },
+    save() {
+        this.prefs.contrast = this.highContrast ? 'more' : 'standard';
+        this.prefs.motion = this.reduceMotion ? 'reduce' : 'standard';
+        this.apply();
+        try {
+            localStorage.setItem('maasim.prefs', JSON.stringify(this.prefs));
+            this.message = 'Saved on this device.';
+        } catch {
+            this.message = 'Applied for this visit. This browser would not let us save it.';
+        }
+    },
+    reset() {
+        this.prefs = { theme: 'light', textSize: 'normal', density: 'comfortable', contrast: 'standard', motion: 'standard' };
+        this.highContrast = false;
+        this.reduceMotion = false;
+        this.save();
+        this.message = 'Settings reset to defaults.';
+    },
+}));
+
 Alpine.data('assetLibrary', () => ({
     view: 'grid',
     init() {
