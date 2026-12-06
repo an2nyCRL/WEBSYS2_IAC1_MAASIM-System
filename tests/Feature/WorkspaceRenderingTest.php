@@ -165,7 +165,7 @@ class WorkspaceRenderingTest extends TestCase
         $project = Project::factory()->create(['account_manager_id' => $manager->id]);
 
         $this->actingAs($manager)->get('/projects')->assertOk()->assertSee($project->name)
-            ->assertSee('Project account manager')->assertSee('Edit project')
+            ->assertSee('Project account manager')->assertDontSee('Edit project')
             ->assertDontSee('name="account_manager_id"', false)->assertDontSee('id="new-project"', false);
         $this->get('/clients')->assertOk()->assertSee($project->client->name)
             ->assertSee('Project access only')->assertDontSee('Edit account');

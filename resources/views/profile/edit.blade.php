@@ -1,1 +1,28 @@
-<x-app-layout><x-page-heading title="Make yourself at home." description="Keep your account details current and your sign-in secure." eyebrow="Your profile"/><div class="profile-grid"><div class="form-stack"><section class="panel"><div class="panel-body">@include('profile.partials.update-profile-information-form')</div></section><section class="panel"><div class="panel-body">@include('profile.partials.update-password-form')</div></section><section class="panel"><div class="panel-body">@include('profile.partials.delete-user-form')</div></section></div><aside class="panel"><div class="panel-heading"><h2>Your workspace access</h2><x-icon name="shield"/></div><div class="panel-body"><div class="flex items-center gap-3 mb-5"><div class="avatar !w-11 !h-11">{{ strtoupper(\Illuminate\Support\Str::substr(auth()->user()->name,0,2)) }}</div><div><strong class="text-xs">{{ auth()->user()->name }}</strong><p class="form-help">{{ auth()->user()->role->label() }}</p></div></div><p class="form-help">Your administrator manages your role and brand assignments. Contact your account manager if you need access to another collection.</p></div></aside></div></x-app-layout>
+<x-app-layout>
+    <x-page-heading title="Profile" description="Update your name and email address." eyebrow="Your profile" />
+
+    <div class="profile-grid">
+        <div class="form-stack">
+            <section class="panel"><div class="panel-body">@include('profile.partials.update-profile-information-form')</div></section>
+        </div>
+        <aside class="panel">
+            <div class="panel-heading"><h2>Workspace access</h2><x-icon name="shield" /></div>
+            <div class="panel-body form-stack">
+                <div class="flex items-center gap-3">
+                    <div class="avatar">{{ strtoupper(\Illuminate\Support\Str::substr($user->name, 0, 2)) }}</div>
+                    <div>
+                        <strong>{{ $user->name }}</strong>
+                        <p class="form-help">{{ $user->role->label() }}</p>
+                    </div>
+                </div>
+                @if($user->isPending())
+                    <p class="form-help">Your account is waiting for a role. An administrator needs to assign access before you can use the workspace.</p>
+                @else
+                    <p class="form-help">Your role and assignments are managed by an administrator. Contact them if a project or brand you need is missing.</p>
+                @endif
+                <a href="{{ route('account.edit') }}" class="btn btn-secondary"><x-icon name="shield"/>Session &amp; account</a>
+                <a href="{{ route('dashboard') }}" class="btn btn-secondary">Back to overview</a>
+            </div>
+        </aside>
+    </div>
+</x-app-layout>

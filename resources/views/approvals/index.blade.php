@@ -1,1 +1,38 @@
-<x-app-layout><x-page-heading title="A fresh pair of eyes." description="Review submissions from your assigned clients. Your approval makes a version ready for delivery." eyebrow="Approval queue"/><div class="section-heading"><h2>Waiting for review</h2><span class="tag">{{ $versions->total() }} {{ \Illuminate\Support\Str::plural('submission',$versions->total()) }}</span></div>@if($versions->count())<section class="panel"><div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Asset / version</th><th scope="col">Client</th><th scope="col">Submitted by</th><th scope="col">Received</th><th scope="col"></th></tr></thead><tbody>@foreach($versions as $version)<tr><td><a class="primary-cell" href="{{ route('assets.show',$version->asset) }}">{{ $version->asset->title }}</a><div class="secondary-cell">Version {{ $version->version }} · {{ $version->original_name }}</div></td><td>{{ $version->asset->client?->name }}<div class="secondary-cell">{{ $version->asset->project?->brand?->name }}</div></td><td>{{ $version->uploader?->name }}</td><td>{{ $version->created_at?->format('M j, Y') }}<div class="secondary-cell">{{ $version->created_at?->diffForHumans() }}</div></td><td><a href="{{ route('assets.show',$version->asset) }}" class="btn btn-primary btn-sm">Review<x-icon name="arrow"/></a></td></tr>@endforeach</tbody></table></div></section><div class="pagination-wrap">{{ $versions->links() }}</div>@else<x-empty-state title="All caught up." description="New versions will appear here when designers submit work for your assigned clients." icon="check"/>@endif</x-app-layout>
+<x-app-layout>
+    <x-page-heading title="Approvals" description="Review the latest submissions from your assigned projects. Check the file and usage rights before making a decision." eyebrow="Review queue">
+        <a href="{{ route('assets.index', ['status' => 'pending']) }}" class="btn btn-secondary"><x-icon name="image"/>View in library</a>
+    </x-page-heading>
+
+    <div class="section-heading">
+        <div><h2>{{ number_format($versions->total()) }} waiting for review</h2><p>Oldest submissions first · Latest versions only</p></div>
+    </div>
+
+    @if($versions->count())
+        <div class="review-queue">
+            @foreach($versions as $version)
+                <article class="review-card">
+                    <div class="review-card-type"><x-icon :name="$version->file_type === 'image' ? 'image' : ($version->file_type === 'video' ? 'video' : 'file')"/><span>{{ strtoupper(pathinfo($version->original_name, PATHINFO_EXTENSION)) }}</span></div>
+                    <div class="review-card-body">
+                        <div class="flex flex-wrap items-center gap-3"><x-status-badge status="pending"/><span class="form-help">Version {{ $version->version }}</span></div>
+                        <h3><a href="{{ route('assets.show', $version->asset) }}#review">{{ $version->asset->title }}</a></h3>
+                        <p class="review-card-context">{{ $version->asset->client?->name }} / {{ $version->asset->project?->brand?->name }} / {{ $version->asset->project?->name }}</p>
+                        <div class="review-card-meta">
+                            <span>{{ $version->uploader?->name ?? 'Team member' }}</span>
+                            <time datetime="{{ $version->created_at?->toIso8601String() }}" title="{{ $version->created_at?->format('M j, Y · g:i A') }}">Uploaded {{ $version->created_at?->diffForHumans() }}</time>
+                            <span>{{ number_format($version->file_size / 1024 / 1024, 2) }} MiB</span>
+                        </div>
+                        @if(auth()->user()->isAdmin())
+                            <p class="form-help">Reviewer: {{ $version->asset->project?->accountManager?->name ?? 'No manager assigned' }}</p>
+                        @endif
+                    </div>
+                    <a href="{{ route('assets.show', $version->asset) }}#review" class="btn btn-primary">{{ auth()->user()->can('review', $version->asset) ? 'Review asset' : 'View submission' }}</a>
+                </article>
+            @endforeach
+        </div>
+        <div class="pagination-wrap">{{ $versions->links() }}</div>
+    @else
+        <x-empty-state title="Your review queue is clear" description="New submissions will appear here when a designer sends a version for review in one of your assigned projects." icon="check">
+            <a href="{{ route('projects.index') }}" class="btn btn-secondary">View assigned projects</a>
+        </x-empty-state>
+    @endif
+</x-app-layout>

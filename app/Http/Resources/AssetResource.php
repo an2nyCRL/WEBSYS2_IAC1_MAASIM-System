@@ -18,6 +18,7 @@ class AssetResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            'alt_text' => $this->alt_text,
             'client' => [
                 'id' => $this->project->client->id,
                 'name' => $this->project->client->name,

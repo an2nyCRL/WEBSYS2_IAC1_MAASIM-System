@@ -27,6 +27,7 @@ class StoreAssetRequest extends FormRequest
             'project_id' => ['required', 'integer', 'exists:projects,id'],
             'title' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:3000'],
+            'alt_text' => ['nullable', 'string', 'max:300'],
             'tags' => ['sometimes', 'array', 'max:12'],
             'tags.*' => ['integer', 'distinct', 'exists:tags,id'],
             ...UploadVersionRequest::uploadRules(),

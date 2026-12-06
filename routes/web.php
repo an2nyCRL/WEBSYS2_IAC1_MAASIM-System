@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\TagController;
 use App\Http\Controllers\Web\TokenController;
 use App\Http\Controllers\Web\UserController;
+use App\Http\Controllers\Web\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', LandingController::class)->name('home');
@@ -39,7 +40,9 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export')->middleware('throttle:30,1');
     Route::resource('tokens', TokenController::class)->only(['index', 'store', 'destroy'])->middleware('throttle:30,1');
+    Route::get('/settings', SettingsController::class)->name('settings.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/account', [ProfileController::class, 'account'])->name('account.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });

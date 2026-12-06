@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-heading title="Your API workspace." description="Manage the tokens and brand access your application uses to deliver approved media." eyebrow="Integration overview">
+    <x-page-heading title="Your API workspace." description="Manage the tokens and brand access your application uses to retrieve approved media." eyebrow="Integration overview">
         <a href="{{ route('tokens.index') }}" class="btn btn-primary"><x-icon name="key"/>Manage API access</a>
     </x-page-heading>
 
@@ -40,14 +40,14 @@
                 @if($permittedBrands->isNotEmpty())
                     <ul class="flex flex-col gap-3 text-sm">
                         @foreach($permittedBrands as $brand)
-                            <li>{{ $brand->name }}</li>
+                            <li><strong>{{ $brand->name }}</strong><p class="form-help">{{ $brand->client?->name }}</p></li>
                         @endforeach
                     </ul>
                 @else
                     <p class="form-help">No brands assigned yet.</p>
                 @endif
                 <p class="form-help mt-5">An administrator manages these assignments. Revoking a token immediately stops requests that use it.</p>
-                <a href="{{ route('tokens.index') }}" class="text-link inline-flex items-center gap-2 mt-4">Open API access<x-icon name="arrow" class="!w-3 !h-3"/></a>
+                <a href="{{ route('tokens.index') }}" class="text-link inline-flex items-center gap-2 mt-4">Open API access</a>
             </div>
         </aside>
     </div>

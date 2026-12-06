@@ -14,7 +14,7 @@ class PageTitleTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('· Dashboard</title>', false);
+        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertSee('<title>Overview · MAASIM</title>', false);
     }
 
     public function test_login_and_register_pages_have_their_own_titles(): void

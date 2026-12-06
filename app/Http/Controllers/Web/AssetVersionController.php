@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Support\MediaStorage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadVersionRequest;
 use App\Models\Asset;
@@ -11,7 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssetVersionController extends Controller
 {
@@ -19,7 +20,9 @@ class AssetVersionController extends Controller
     {
         $workflow->uploadVersion($request->user(), $asset, $request->validated(), $request->file('file'));
 
-        return redirect()->route('assets.show', $asset)->with('success', 'New version uploaded. The published file changes only after approval.');
+        return redirect()->route('assets.show', $asset)->with('success', $request->boolean('submit_for_review')
+            ? 'New version submitted for review. The published file changes only after approval.'
+            : 'New version saved as a draft. Submit it for review when it is ready.');
     }
 
     public function submit(Request $request, AssetVersion $version, AssetWorkflow $workflow): RedirectResponse
@@ -45,12 +48,12 @@ class AssetVersionController extends Controller
         return redirect()->route('assets.show', $version->asset_id)->with('success', 'Version returned to the designer with your feedback.');
     }
 
-    public function preview(AssetVersion $version): BinaryFileResponse
+    public function preview(AssetVersion $version): StreamedResponse
     {
         Gate::authorize('view', $version);
-        abort_unless(Storage::disk('local')->exists($version->file_path), 404, 'This file is unavailable.');
+        abort_unless(MediaStorage::exists($version->file_path), 404, 'This file is unavailable.');
 
-        return response()->file(Storage::disk('local')->path($version->file_path), [
+        return MediaStorage::disk()->response($version->file_path, null, [
             'Content-Type' => $version->mime_type,
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',

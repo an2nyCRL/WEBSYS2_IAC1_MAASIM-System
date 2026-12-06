@@ -49,6 +49,17 @@ class Client extends Model
         return $this->hasManyThrough(Asset::class, Project::class);
     }
 
+    /**
+     * Client -> Designer (User) -> Asset. Limited to assets made for this same client,
+     * so a designer who also works for other clients does not leak across accounts.
+     */
+    public function designerAssets(): HasManyThrough
+    {
+        return $this->hasManyThrough(Asset::class, User::class, 'client_id', 'user_id')
+            ->where('users.role', Role::LeadDesigner->value)
+            ->whereColumn('assets.client_id', 'clients.id');
+    }
+
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if (! $user->is_active || $user->isPending()) {

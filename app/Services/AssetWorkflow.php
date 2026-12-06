@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\MediaStorage;
 use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\AssetVersion;
@@ -27,10 +28,14 @@ class AssetWorkflow
     {
         Gate::forUser($user)->authorize('create', Asset::class);
 
-        $project = Project::query()->visibleTo($user)->with('brand')->findOrFail($data['project_id']);
+        $project = Project::query()->visibleTo($user)->with(['brand', 'accountManager'])->findOrFail($data['project_id']);
 
         if (! $project->brand || $project->brand->client_id !== $project->client_id) {
             throw ValidationException::withMessages(['project_id' => 'Choose a project with a valid brand and client.']);
+        }
+
+        if (! empty($data['submit_for_review'])) {
+            $this->ensureReviewer($project);
         }
 
         $metadata = $this->storeFile($file);
@@ -38,10 +43,13 @@ class AssetWorkflow
         try {
             return DB::transaction(function () use ($user, $project, $data, $metadata): Asset {
                 DB::afterRollBack(function () use ($metadata): void {
-                    Storage::disk('local')->delete($metadata['file_path']);
+                    MediaStorage::disk()->delete($metadata['file_path']);
                 });
 
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
+                if ($status === AssetStatus::Pending) {
+                    $this->ensureReviewer(Project::query()->with('accountManager')->findOrFail($project->id));
+                }
                 $expiresAt = $this->expiration($data['expires_at'] ?? null);
 
                 $asset = Asset::create([
@@ -50,6 +58,7 @@ class AssetWorkflow
                     'user_id' => $user->id,
                     'title' => $data['title'],
                     'description' => $data['description'] ?? null,
+                    'alt_text' => $data['alt_text'] ?? null,
                     'file_path' => $metadata['file_path'],
                     'file_type' => $metadata['file_type'],
                     'mime_type' => $metadata['mime_type'],
@@ -79,7 +88,7 @@ class AssetWorkflow
                 return $asset->load(['latestVersion', 'currentVersion', 'tags', 'project.brand', 'designer']);
             });
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($metadata['file_path']);
+            MediaStorage::disk()->delete($metadata['file_path']);
 
             throw $exception;
         }
@@ -91,12 +100,15 @@ class AssetWorkflow
     public function uploadVersion(User $user, Asset $asset, array $data, UploadedFile $file): AssetVersion
     {
         Gate::forUser($user)->authorize('uploadVersion', $asset);
+        if (! empty($data['submit_for_review'])) {
+            $this->ensureReviewer($asset->project()->with('accountManager')->firstOrFail());
+        }
         $metadata = $this->storeFile($file);
 
         try {
             $version = DB::transaction(function () use ($user, $asset, $data, $metadata): AssetVersion {
                 DB::afterRollBack(function () use ($metadata): void {
-                    Storage::disk('local')->delete($metadata['file_path']);
+                    MediaStorage::disk()->delete($metadata['file_path']);
                 });
 
                 $lockedAsset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
@@ -109,6 +121,9 @@ class AssetWorkflow
 
                 $number = ($latest?->version ?? 0) + 1;
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
+                if ($status === AssetStatus::Pending) {
+                    $this->ensureReviewer($lockedAsset->project()->with('accountManager')->firstOrFail());
+                }
                 $expiresAt = $this->expiration($data['expires_at'] ?? null);
 
                 $version = $lockedAsset->versions()->create([
@@ -143,7 +158,7 @@ class AssetWorkflow
             });
 
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($metadata['file_path']);
+            MediaStorage::disk()->delete($metadata['file_path']);
 
             throw $exception;
         }
@@ -165,6 +180,8 @@ class AssetWorkflow
             if ($lockedVersion->status !== AssetStatus::Draft) {
                 throw ValidationException::withMessages(['version' => 'Only the latest draft can be submitted for review.']);
             }
+
+            $this->ensureReviewer($asset->project()->with('accountManager')->firstOrFail());
 
             if ($lockedVersion->isExpired()) {
                 throw ValidationException::withMessages(['expires_at' => 'The usage rights have already expired. Upload a revision with valid rights.']);
@@ -204,7 +221,7 @@ class AssetWorkflow
             DB::transaction(function () use ($user, $version, $validated, $expiresAt, $metadata): void {
                 if ($metadata) {
                     DB::afterRollBack(function () use ($metadata): void {
-                        Storage::disk('local')->delete($metadata['file_path']);
+                        MediaStorage::disk()->delete($metadata['file_path']);
                     });
                 }
 
@@ -238,7 +255,7 @@ class AssetWorkflow
                         try {
                             if (! AssetVersion::query()->where('file_path', $oldPath)->exists()
                                 && ! Asset::query()->where('file_path', $oldPath)->exists()) {
-                                Storage::disk('local')->delete($oldPath);
+                                MediaStorage::disk()->delete($oldPath);
                             }
                         } catch (Throwable $exception) {
                             report($exception);
@@ -248,7 +265,7 @@ class AssetWorkflow
             });
         } catch (Throwable $exception) {
             if ($metadata) {
-                Storage::disk('local')->delete($metadata['file_path']);
+                MediaStorage::disk()->delete($metadata['file_path']);
             }
 
             throw $exception;
@@ -278,7 +295,7 @@ class AssetWorkflow
                 throw ValidationException::withMessages(['expires_at' => 'Expired usage rights cannot be approved for distribution.']);
             }
 
-            if (! Storage::disk('local')->exists($lockedVersion->file_path)) {
+            if (! MediaStorage::exists($lockedVersion->file_path)) {
                 throw ValidationException::withMessages(['file' => 'The stored file is missing. Request a replacement before approving.']);
             }
 
@@ -351,6 +368,16 @@ class AssetWorkflow
         $asset->refresh();
     }
 
+    private function ensureReviewer(Project $project): void
+    {
+        $manager = $project->accountManager;
+        if (! $manager || ! $manager->is_active || ! $manager->isAccountManager()) {
+            throw ValidationException::withMessages([
+                'review' => "{$project->name} has no active account manager assigned. Save the asset as a draft or ask an administrator to assign a reviewer to this project before submitting it.",
+            ]);
+        }
+    }
+
     /**
      * @return array{original_name:string,file_path:string,file_type:string,mime_type:string,file_size:int}
      */
@@ -384,7 +411,7 @@ class AssetWorkflow
             ]);
         }
 
-        $path = $file->store('assets', 'local');
+        $path = $file->store('assets', MediaStorage::diskName());
 
         if (! is_string($path) || $path === '') {
             throw new RuntimeException('The media file could not be stored.');

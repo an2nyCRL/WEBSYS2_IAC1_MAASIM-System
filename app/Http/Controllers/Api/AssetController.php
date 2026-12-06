@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\MediaStorage;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AssetResource;
 use App\Models\Asset;
@@ -79,7 +80,7 @@ class AssetController extends Controller
         Gate::forUser($user)->authorize('download', $asset);
         $version = $asset->currentVersion;
 
-        abort_unless($version && Storage::disk('local')->exists($version->file_path), 404, 'The media file is unavailable.');
+        abort_unless($version && MediaStorage::exists($version->file_path), 404, 'The media file is unavailable.');
 
         $asset->activities()->create([
             'asset_version_id' => $version->id,
@@ -88,7 +89,7 @@ class AssetController extends Controller
             'description' => "Downloaded version {$version->version} through the API.",
         ]);
 
-        return Storage::disk('local')->download($version->file_path, $version->original_name, [
+        return MediaStorage::disk()->download($version->file_path, $version->original_name, [
             'Content-Type' => $version->mime_type,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store, max-age=0',

@@ -9,8 +9,8 @@ export default {
     ],
     theme: {
         extend: {
-            fontFamily: { sans: ['Inter', ...defaultTheme.fontFamily.sans] },
-            colors: { ink: '#203438', ochre: '#d9b36a', paper: '#f6f5f0' },
+            fontFamily: { sans: [...defaultTheme.fontFamily.sans] },
+            colors: { ink: '#172e25', ochre: '#d4f27a', paper: '#f3f6f4' },
         },
     },
     plugins: [forms],
