@@ -36,7 +36,7 @@ class ReportController extends Controller
             $write(['Summary', 'Assets created', $report['stats']['total']]);
             $write(['Summary', 'File uploads', $report['stats']['uploads']]);
             $write(['Summary', 'Ready to share', $report['stats']['approved']]);
-            $write(['Summary', 'Awaiting review', $report['stats']['pending']]);
+            $write(['Summary', 'Awaiting approval', $report['stats']['pending']]);
             $write(['Summary', 'Usage expired', $report['stats']['expired']]);
             $write(['Summary', 'Recorded downloads', $report['stats']['downloads']]);
 

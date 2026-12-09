@@ -12,7 +12,7 @@
     @endphp
 
     <x-page-heading :title="$asset->title" :description="$asset->project?->brand?->name.' / '.$asset->project?->name" eyebrow="Asset library">
-        <a href="{{ route('assets.index') }}" class="btn btn-secondary">Back to library</a>
+        <a href="{{ route('assets.index', ['project_id' => $asset->project_id]) }}" class="btn btn-secondary">Back to project assets</a>
         @can('update', $asset)
             <a href="{{ route('assets.edit', $asset) }}" class="btn btn-secondary"><x-icon name="edit"/>{{ $status === 'draft' ? 'Edit draft' : 'Edit details' }}</a>
         @endcan
@@ -92,16 +92,20 @@
                                 @csrf
                                 <button type="submit" class="btn btn-primary"><x-icon name="check"/>Approve version</button>
                             </form>
-                            <form method="POST" action="{{ route('versions.reject', $version) }}" class="review-return-form">
-                                @csrf
-                                <div class="form-field">
-                                    <label for="review-feedback" class="form-label">Return for revision</label>
-                                    <textarea id="review-feedback" name="rejection_reason" required minlength="5" maxlength="2000" placeholder="Tell the designer what needs to change." rows="3" aria-describedby="review-feedback-help" @error('rejection_reason') aria-invalid="true" @enderror>{{ old('rejection_reason') }}</textarea>
-                                    <p id="review-feedback-help" class="form-help">Feedback is required when returning a version. Include at least 5 characters.</p>
-                                    @error('rejection_reason')<p class="field-error">{{ $message }}</p>@enderror
-                                </div>
-                                <button type="submit" class="btn btn-danger">Request changes</button>
-                            </form>
+                            <details class="disclosure" @if($errors->has('rejection_reason')) open @endif>
+                                <summary class="disclosure-summary"><span>Request changes instead</span></summary>
+                                <form method="POST" action="{{ route('versions.reject', $version) }}" class="disclosure-body form-stack">
+                                    @csrf
+                                    <div class="form-field">
+                                        <label for="review-feedback" class="form-label">Return for revision</label>
+                                        <textarea id="review-feedback" name="rejection_reason" required minlength="5" maxlength="2000" placeholder="Tell the designer what needs to change." rows="3" aria-describedby="review-feedback-help" @error('rejection_reason') aria-invalid="true" @enderror>{{ old('rejection_reason') }}</textarea>
+                                        <p id="review-feedback-help" class="form-help">Feedback is required when returning a version. Include at least 5 characters.</p>
+                                        @error('rejection_reason')<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <button type="submit" class="btn btn-secondary">Request changes</button>
+                                </form>
+                            </details>
+                            <a href="{{ route('approvals.index') }}" class="text-link">Back to approval queue</a>
                         </div>
                     </section>
                 @endcan
@@ -111,8 +115,8 @@
                 <section class="panel"><div class="panel-heading"><h2>About this asset</h2></div><div class="panel-body"><p class="body-copy whitespace-pre-line">{{ $asset->description }}</p></div></section>
             @endif
 
-            <section class="panel" id="version-history">
-                <div class="panel-heading"><h2>{{ $isInternal ? 'Version history' : 'Approved version' }}</h2><span class="form-help">{{ $visibleVersions->count() }} {{ \Illuminate\Support\Str::plural('version', $visibleVersions->count()) }}</span></div>
+            <details class="panel disclosure" id="version-history">
+                <summary class="panel-heading disclosure-summary"><span>{{ $isInternal ? 'Version history' : 'Approved version' }}</span><span class="form-help">{{ $visibleVersions->count() }} {{ \Illuminate\Support\Str::plural('version', $visibleVersions->count()) }}</span></summary>
                 <div class="versions-list">
                     @forelse($visibleVersions as $item)
                         <article class="version-row">
@@ -138,11 +142,11 @@
                         <div class="panel-body"><p class="form-help">There are no versions available.</p></div>
                     @endforelse
                 </div>
-            </section>
+            </details>
 
             @can('uploadVersion', $asset)
-                <section class="panel" id="new-version">
-                    <div class="panel-heading"><h2>Upload a new version</h2><x-icon name="upload"/></div>
+                <details class="panel disclosure" id="new-version" @if(in_array($status, ['rejected', 'expired'], true) || $errors->hasAny(['file', 'usage_rights', 'expires_at', 'review'])) open @endif>
+                    <summary class="panel-heading disclosure-summary"><span>Upload a new version</span><x-icon name="upload"/></summary>
                     <form method="POST" action="{{ route('assets.versions.store', $asset) }}" enctype="multipart/form-data">
                         @csrf
                         <div class="panel-body form-stack">
@@ -150,27 +154,41 @@
                             @unless($reviewerReady)<div class="notice notice-warning"><x-icon name="info"/><p>Save a draft until an administrator assigns an active project account manager.</p></div>@endunless
                             @include('assets.partials.upload', ['asset' => $asset, 'fileInputId' => 'version-file'])
                             <div class="form-actions">
-                                <button type="submit" name="submit_for_review" value="0" class="btn btn-secondary">Save draft</button>
-                                <button type="submit" name="submit_for_review" value="1" class="btn btn-primary" @disabled(!$reviewerReady)><x-icon name="upload"/>Upload & submit</button>
+                                <button type="submit" name="submit_for_review" value="{{ $reviewerReady ? '1' : '0' }}" class="btn btn-primary"><x-icon name="upload"/>{{ $reviewerReady ? 'Upload & submit' : 'Save draft' }}</button>
+                                @if($reviewerReady)<button type="submit" name="submit_for_review" value="0" class="btn btn-secondary">Save draft</button>@endif
                             </div>
                         </div>
                     </form>
-                </section>
+                </details>
             @endcan
 
             @if($isInternal)
-                <section class="panel" aria-labelledby="asset-activity-heading">
-                    <div class="panel-heading"><h2 id="asset-activity-heading">Activity history</h2><span class="form-help">Latest 30 events</span></div>
+                <details class="panel disclosure" aria-labelledby="asset-activity-heading">
+                    <summary class="panel-heading disclosure-summary"><span id="asset-activity-heading">Activity history</span><span class="form-help">Latest 30 events</span></summary>
                     @forelse($asset->activities as $activity)
                         <div class="activity-row"><span class="activity-dot"></span><div class="min-w-0 break-anywhere"><p>{{ $activity->description ?? ucfirst(str_replace('_', ' ', $activity->action)) }}</p><small>{{ $activity->user?->name ?? 'System' }} · <time datetime="{{ $activity->created_at?->toIso8601String() }}">{{ $activity->created_at?->format('M j, Y · g:i A') }}</time></small></div></div>
                     @empty
                         <div class="panel-body"><p class="form-help">Uploads, reviews, and downloads will appear here.</p></div>
                     @endforelse
-                </section>
+                </details>
             @endif
         </div>
 
         <aside class="form-stack detail-aside">
+            @if($version)
+                <section class="panel">
+                    <div class="panel-heading"><h2>Usage rights · v{{ $version->version }}</h2><x-icon name="shield"/></div>
+                    <div class="panel-body form-stack">
+                        <p class="body-copy whitespace-pre-line">{{ $version->usage_rights ?: 'No usage notes provided.' }}</p>
+                        <dl class="metadata-list">
+                            <div class="metadata-row"><dt>Expires</dt><dd>{{ $version->expires_at?->format('M j, Y · g:i A') ?? 'No expiry' }}</dd></div>
+                            @if($version->expires_at)<div class="metadata-row"><dt>Time zone</dt><dd>{{ config('app.timezone') }}</dd></div>@endif
+                            @if($version->approved_at)<div class="metadata-row"><dt>Approved</dt><dd>{{ $version->approved_at->format('M j, Y') }}<br>{{ $version->approver?->name }}</dd></div>@endif
+                        </dl>
+                    </div>
+                </section>
+            @endif
+
             <section class="panel">
                 <div class="panel-heading"><h2>Asset details</h2><x-icon name="info"/></div>
                 <div class="panel-body">
@@ -193,20 +211,6 @@
                 </div>
             </section>
 
-            @if($version)
-                <section class="panel">
-                    <div class="panel-heading"><h2>Usage rights · v{{ $version->version }}</h2><x-icon name="shield"/></div>
-                    <div class="panel-body form-stack">
-                        <p class="body-copy whitespace-pre-line">{{ $version->usage_rights ?: 'No usage notes provided.' }}</p>
-                        <dl class="metadata-list">
-                            <div class="metadata-row"><dt>Expires</dt><dd>{{ $version->expires_at?->format('M j, Y · g:i A') ?? 'No expiry' }}</dd></div>
-                            @if($version->expires_at)<div class="metadata-row"><dt>Time zone</dt><dd>{{ config('app.timezone') }}</dd></div>@endif
-                            @if($version->approved_at)<div class="metadata-row"><dt>Approved</dt><dd>{{ $version->approved_at->format('M j, Y') }}<br>{{ $version->approver?->name }}</dd></div>@endif
-                        </dl>
-                    </div>
-                </section>
-            @endif
-
             @if($hasWorkingCopy)
                 <section class="panel published-version">
                     <div class="panel-heading"><h2>Published version</h2><span class="tag">v{{ $published->version }}</span></div>
@@ -226,7 +230,7 @@
                 @endcan
             @else
                 @can('archive', $asset)
-                    <section class="panel"><div class="panel-body form-stack"><p class="form-help">Archive this asset to stop distribution while keeping its files and history.</p><form method="POST" action="{{ route('assets.archive', $asset) }}" data-confirm="Archive this asset and pause all client and API downloads?">@csrf @method('PATCH')<button class="btn btn-secondary w-full" type="submit"><x-icon name="archive"/>Archive asset</button></form></div></section>
+                    <details class="panel disclosure"><summary class="panel-heading disclosure-summary"><span>Archive asset</span><x-icon name="archive"/></summary><div class="panel-body form-stack"><p class="form-help">Stop distribution while keeping the file and its history. You can restore it later.</p><form method="POST" action="{{ route('assets.archive', $asset) }}" data-confirm="Archive this asset and pause all client and API downloads?">@csrf @method('PATCH')<button class="btn btn-secondary w-full" type="submit">Confirm archive</button></form></div></details>
                 @endcan
             @endif
         </aside>

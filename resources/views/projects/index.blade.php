@@ -1,86 +1,33 @@
 <x-app-layout>
-    <x-page-heading title="Projects" description="See each project's client, brand, reviewing manager, and assigned designers." eyebrow="Assigned work" />
-
-    <div class="management-list">
+    <x-page-heading title="Projects" description="Open a project to find its files. Administrators can create projects and assign the team." eyebrow="Assigned work">
         @can('create', \App\Models\Project::class)
             @if($clients->isNotEmpty())
-                <details class="panel creation-panel" id="new-project" @if($errors->any() && !old('_editing')) open @endif>
-                    <summary class="panel-heading"><span class="inline-flex items-center gap-2"><x-icon name="plus" />Add project</span><span class="form-help">Choose a brand and assign the team</span></summary>
-                    <form method="POST" action="{{ route('projects.store') }}" class="panel-body form-stack" x-data="{ client: @js((string) (old('_editing') ? '' : old('client_id', ''))), brand: @js((string) (old('_editing') ? '' : old('brand_id', ''))) }">
-                        @csrf
-                        <div class="form-row">
-                            <div class="form-field">
-                                <label for="project-name" class="form-label">Project name</label>
-                                <input type="text" id="project-name" name="name" value="{{ old('_editing') ? '' : old('name') }}" required maxlength="180" placeholder="For example: Holiday campaign">
-                            </div>
-                            <div class="form-field">
-                                <label for="project-manager" class="form-label">Project account manager</label>
-                                <select id="project-manager" name="account_manager_id">
-                                    <option value="">Assign later</option>
-                                    @foreach($accountManagers as $accountManager)
-                                        <option value="{{ $accountManager->id }}" @selected((old('_editing') ? '' : old('account_manager_id')) == $accountManager->id)>{{ $accountManager->name }}</option>
-                                    @endforeach
-                                </select>
-                                <p class="form-help">This manager reviews submissions. A project without a manager can hold drafts, but cannot receive submissions.</p>
-                                @if($accountManagers->isEmpty())
-                                    <p class="form-help"><a href="{{ route('users.index') }}" class="text-link">Add an active account manager in People & access.</a></p>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-field">
-                                <label for="client-id" class="form-label">Client account</label>
-                                <select id="client-id" name="client_id" required x-model="client" @change="brand = ''">
-                                    <option value="">Select a client</option>
-                                    @foreach($clients as $client)
-                                        <option value="{{ $client->id }}" @selected((old('_editing') ? '' : old('client_id')) == $client->id)>{{ $client->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="form-field">
-                                <label for="brand-id" class="form-label">Brand</label>
-                                <select id="brand-id" name="brand_id" required x-model="brand" :disabled="!client">
-                                    <option value="">Select a brand</option>
-                                    @foreach($brands as $brand)
-                                        <option value="{{ $brand->id }}" x-show="client === '{{ $brand->client_id }}'" :disabled="client !== '{{ $brand->client_id }}'" @selected((old('_editing') ? '' : old('brand_id')) == $brand->id)>{{ $brand->client?->name }} / {{ $brand->name }}</option>
-                                    @endforeach
-                                </select>
-                                <p class="form-help">Choose a client first. Missing a brand? <a href="{{ route('brands.index') }}" class="text-link">Add it in Brands.</a></p>
-                            </div>
-                        </div>
-                        <div class="form-row">
-                            <div class="form-field">
-                                <label for="project-description" class="form-label">Description <span class="form-help">(optional)</span></label>
-                                <textarea id="project-description" name="description" rows="3" maxlength="2000" placeholder="A short brief for the team">{{ old('_editing') ? '' : old('description') }}</textarea>
-                            </div>
-                            <fieldset class="form-field">
-                                <legend class="form-label mb-2">Assigned designers</legend>
-                                <div class="selection-list">
-                                    @forelse($designers as $designer)
-                                        <label><input type="checkbox" name="designer_ids[]" value="{{ $designer->id }}" @checked(in_array($designer->id, (array) (old('_editing') ? [] : old('designer_ids', []))))><span>{{ $designer->name }}</span></label>
-                                    @empty
-                                        <p class="form-help">No active designers yet. Add a lead designer in People & access.</p>
-                                    @endforelse
-                                </div>
-                                <p class="form-help">Only assigned designers can upload work to this project.</p>
-                            </fieldset>
-                        </div>
-                        <div><button type="submit" class="btn btn-primary" @disabled($brands->isEmpty())>Create project</button></div>
-                    </form>
-                </details>
-            @else
-                <div class="notice notice-neutral">
-                    <x-icon name="info" />
-                    <p>Add a client and a brand before creating a project. <a href="{{ route('clients.index') }}" class="text-link">Open Clients</a></p>
-                </div>
+                <a href="#new-project" data-open-panel="new-project" class="btn btn-primary"><x-icon name="plus" />Add project</a>
             @endif
-        @else
-            <div class="notice notice-neutral">
-                <x-icon name="info" />
-                <p>Your project assignments determine which assets and submissions you can see. An administrator creates projects and updates manager and designer assignments.</p>
-            </div>
         @endcan
+    </x-page-heading>
 
+    <form method="GET" action="{{ route('projects.index') }}" class="library-toolbar management-toolbar" role="search">
+        <div class="filter-line">
+            <div class="filter-select flex-1">
+                <label for="projects-search">Find projects</label>
+                <input id="projects-search" type="search" name="q" value="{{ request('q') }}" maxlength="120" placeholder="Search project, client, or brand">
+            </div>
+            @if(request()->filled('client_id'))<input type="hidden" name="client_id" value="{{ request('client_id') }}">@endif
+            @if(request()->filled('brand_id'))<input type="hidden" name="brand_id" value="{{ request('brand_id') }}">@endif
+            <div class="flex gap-2 self-end">
+                <button type="submit" class="btn btn-secondary">Search</button>
+                @if(request()->filled('q') || request()->filled('client_id') || request()->filled('brand_id'))
+                    <a href="{{ route('projects.index') }}" class="btn btn-quiet">Clear</a>
+                @endif
+            </div>
+        </div>
+    </form>
+    @if($selectedClient || $selectedBrand)
+        <p class="workflow-hint">Showing {{ $selectedClient?->name }}@if($selectedBrand) / {{ $selectedBrand->name }}@endif. <a href="{{ route('projects.index') }}" class="text-link">View all projects</a></p>
+    @endif
+
+    <div class="management-list">
         <section class="panel">
             <div class="panel-heading">
                 <h2>{{ auth()->user()->isAdmin() ? 'All projects' : 'Your projects' }}</h2>
@@ -122,7 +69,9 @@
                                             <a href="{{ route('assets.create', ['project_id' => $project->id]) }}" class="btn btn-primary btn-sm">Upload asset</a>
                                         @endcan
                                         @can('update', $project)
-                                            @php($editingRecord = old('_editing') === 'projects-'.$project->id)
+                                            @php
+                                                $editingRecord = old('_editing') === 'projects-'.$project->id;
+                                            @endphp
                                             <details class="inline-editor" @if($editingRecord) open @endif>
                                                 <summary>Edit project</summary>
                                                 <form method="POST" action="{{ route('projects.update', $project) }}">
@@ -133,20 +82,23 @@
                                                     <input type="hidden" name="brand_id" value="{{ $project->brand_id }}">
                                                     <div class="form-field">
                                                         <label for="project-name-{{ $project->id }}" class="form-label">Project name</label>
-                                                        <input type="text" id="project-name-{{ $project->id }}" name="name" value="{{ $editingRecord ? old('name') : $project->name }}" required maxlength="180">
+                                                        <input type="text" id="project-name-{{ $project->id }}" name="name" value="{{ $editingRecord ? old('name') : $project->name }}" required maxlength="180" aria-describedby="project-name-{{ $project->id }}-error" @if($editingRecord && $errors->has('name')) aria-invalid="true" @endif>
+                                                        <x-input-error id="project-name-{{ $project->id }}-error" :messages="$editingRecord ? $errors->get('name') : []" />
                                                     </div>
                                                     <div class="form-field">
                                                         <label for="project-desc-{{ $project->id }}" class="form-label">Description</label>
-                                                        <textarea id="project-desc-{{ $project->id }}" name="description" rows="3" maxlength="2000">{{ $editingRecord ? old('description') : $project->description }}</textarea>
+                                                        <textarea id="project-desc-{{ $project->id }}" name="description" rows="3" maxlength="2000" aria-describedby="project-desc-{{ $project->id }}-error" @if($editingRecord && $errors->has('description')) aria-invalid="true" @endif>{{ $editingRecord ? old('description') : $project->description }}</textarea>
+                                                        <x-input-error id="project-desc-{{ $project->id }}-error" :messages="$editingRecord ? $errors->get('description') : []" />
                                                     </div>
                                                     <div class="form-field">
                                                         <label for="project-manager-{{ $project->id }}" class="form-label">Project account manager</label>
-                                                        <select id="project-manager-{{ $project->id }}" name="account_manager_id">
+                                                        <select id="project-manager-{{ $project->id }}" name="account_manager_id" aria-describedby="project-manager-{{ $project->id }}-error" @if($editingRecord && $errors->has('account_manager_id')) aria-invalid="true" @endif>
                                                             <option value="">Unassigned</option>
                                                             @foreach($accountManagers as $accountManager)
                                                                 <option value="{{ $accountManager->id }}" @selected(($editingRecord ? old('account_manager_id') : $project->account_manager_id) == $accountManager->id)>{{ $accountManager->name }}</option>
                                                             @endforeach
                                                         </select>
+                                                        <x-input-error id="project-manager-{{ $project->id }}-error" :messages="$editingRecord ? $errors->get('account_manager_id') : []" />
                                                         <p class="form-help">Changing this assignment updates project and review access immediately.</p>
                                                     </div>
                                                     <fieldset class="form-field">
@@ -160,27 +112,129 @@
                                                         </div>
                                                     </fieldset>
                                                     <p class="form-help">Client and brand stay fixed so existing assets keep their access permissions.</p>
-                                                    <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                                                    <div class="form-actions">
+                                                        <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+                                                        <button type="button" class="btn btn-secondary" data-close-panel>Cancel</button>
+                                                    </div>
                                                 </form>
-                                                 @can('delete', $project)
-                                                <form method="POST" action="{{ route('projects.destroy', $project) }}" style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e7e5e4;" onsubmit="return confirm('Delete ' + {{ \Illuminate\Support\Js::from($project->name) }} + '? This will permanently remove the project and its assets.');">
+                                            </details>
+                                        @endcan
+                                        @can('delete', $project)
+                                            <details class="inline-editor">
+                                                <summary>More</summary>
+                                                <form method="POST" action="{{ route('projects.destroy', $project) }}" class="danger-zone" data-confirm="Delete {{ $project->name }} and all of its assets? This cannot be undone.">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm" style="width: 100%; justify-content: center; background-color: #dc2626; color: #ffffff; border-color: #dc2626;">Delete project</button>
+                                                    <strong>Delete {{ $project->name }}?</strong>
+                                                    <p class="form-help">This permanently removes the project and its assets. Download any files you need first.</p>
+                                                    <div class="form-actions">
+                                                        <button type="submit" class="btn btn-danger btn-sm">Delete project</button>
+                                                        <button type="button" class="btn btn-secondary btn-sm" data-close-panel>Cancel</button>
+                                                    </div>
                                                 </form>
-                                            @endcan
                                             </details>
                                         @endcan
                                     </div>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="table-empty">{{ auth()->user()->isAdmin() ? 'No projects yet. Add a project and assign its team to get started.' : 'No projects assigned yet. Ask an administrator to assign a project to your account.' }}</td></tr>
+                            <tr><td colspan="5" class="table-empty">{{ request()->anyFilled(['q', 'client_id', 'brand_id']) ? 'No projects match this view. Clear the search or choose another client or brand.' : (auth()->user()->isAdmin() ? 'No projects yet. Add a project and assign its team to get started.' : 'No projects assigned yet. Ask an administrator to assign a project to your account.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </section>
+
+        @can('create', \App\Models\Project::class)
+            @if($clients->isNotEmpty())
+                <details class="panel creation-panel" id="new-project" @if(($errors->any() && !old('_editing')) || request()->boolean('create')) open @endif>
+                    <summary class="panel-heading"><span class="inline-flex items-center gap-2"><x-icon name="plus" />Add project</span><span class="form-help">Choose a brand and assign the team</span></summary>
+                    @php
+                        $newClientId = old('_editing') ? '' : old('client_id', $selectedBrand?->client_id ?? $selectedClient?->id ?? ($clients->count() === 1 ? $clients->first()->id : ''));
+                        $newBrandId = old('_editing') ? '' : old('brand_id', $selectedBrand?->id ?? '');
+                    @endphp
+                    <form method="POST" action="{{ route('projects.store') }}" class="panel-body form-stack" x-data="{ client: @js((string) $newClientId), brand: @js((string) $newBrandId) }">
+                        @csrf
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="project-name" class="form-label">Project name</label>
+                                <input type="text" id="project-name" name="name" value="{{ old('_editing') ? '' : old('name') }}" required maxlength="180" placeholder="For example: Holiday campaign" aria-describedby="project-name-error" @if(!old('_editing') && $errors->has('name')) aria-invalid="true" @endif>
+                                <x-input-error id="project-name-error" :messages="!old('_editing') ? $errors->get('name') : []" />
+                            </div>
+                            <div class="form-field">
+                                <label for="project-manager" class="form-label">Project account manager</label>
+                                <select id="project-manager" name="account_manager_id" aria-describedby="project-manager-error" @if(!old('_editing') && $errors->has('account_manager_id')) aria-invalid="true" @endif>
+                                    <option value="">Assign later</option>
+                                    @foreach($accountManagers as $accountManager)
+                                        <option value="{{ $accountManager->id }}" @selected((old('_editing') ? '' : old('account_manager_id')) == $accountManager->id)>{{ $accountManager->name }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error id="project-manager-error" :messages="!old('_editing') ? $errors->get('account_manager_id') : []" />
+                                <p class="form-help">Choose who approves this project's uploads. Assign later allows drafts only.</p>
+                                @if($accountManagers->isEmpty())
+                                    <p class="form-help"><a href="{{ route('users.index') }}" class="text-link">Add an active account manager in People & access.</a></p>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="client-id" class="form-label">Client account</label>
+                                <select id="client-id" name="client_id" required x-model="client" @change="brand = ''" aria-describedby="client-id-error" @if(!old('_editing') && $errors->has('client_id')) aria-invalid="true" @endif>
+                                    <option value="">Select a client</option>
+                                    @foreach($clients as $client)
+                                        <option value="{{ $client->id }}" @selected($newClientId == $client->id)>{{ $client->name }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error id="client-id-error" :messages="!old('_editing') ? $errors->get('client_id') : []" />
+                            </div>
+                            <div class="form-field">
+                                <label for="brand-id" class="form-label">Brand</label>
+                                <select id="brand-id" name="brand_id" required x-model="brand" :disabled="!client" aria-describedby="brand-id-error" @if(!old('_editing') && $errors->has('brand_id')) aria-invalid="true" @endif>
+                                    <option value="">Select a brand</option>
+                                    @foreach($brands as $brand)
+                                        <option value="{{ $brand->id }}" x-show="client === '{{ $brand->client_id }}'" :disabled="client !== '{{ $brand->client_id }}'" @selected($newBrandId == $brand->id)>{{ $brand->name }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error id="brand-id-error" :messages="!old('_editing') ? $errors->get('brand_id') : []" />
+                                <p class="form-help">Choose a client first. Missing a brand? <a href="{{ route('brands.index') }}" class="text-link">Add it in Brands.</a></p>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="project-description" class="form-label">Description <span class="form-help">(optional)</span></label>
+                                <textarea id="project-description" name="description" rows="3" maxlength="2000" placeholder="A short brief for the team" aria-describedby="project-description-error" @if(!old('_editing') && $errors->has('description')) aria-invalid="true" @endif>{{ old('_editing') ? '' : old('description') }}</textarea>
+                                <x-input-error id="project-description-error" :messages="!old('_editing') ? $errors->get('description') : []" />
+                            </div>
+                            <fieldset class="form-field">
+                                <legend class="form-label mb-2">Assigned designers</legend>
+                                <div class="selection-list">
+                                    @forelse($designers as $designer)
+                                        <label><input type="checkbox" name="designer_ids[]" value="{{ $designer->id }}" @checked(in_array($designer->id, (array) (old('_editing') ? [] : old('designer_ids', []))))><span>{{ $designer->name }}</span></label>
+                                    @empty
+                                        <p class="form-help">No active designers yet. Add a lead designer in People & access.</p>
+                                    @endforelse
+                                </div>
+                                <p class="form-help">Only assigned designers can upload work to this project.</p>
+                            </fieldset>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" @disabled($brands->isEmpty())>Create project</button>
+                            <button type="button" class="btn btn-secondary" data-close-panel>Cancel</button>
+                        </div>
+                    </form>
+                </details>
+            @else
+                <div class="notice notice-neutral">
+                    <x-icon name="info" />
+                    <p>Add a client and a brand before creating a project. <a href="{{ route('clients.index') }}" class="text-link">Open Clients</a></p>
+                </div>
+            @endif
+        @else
+            <div class="notice notice-neutral">
+                <x-icon name="info" />
+                <p>You see the projects assigned to you. An administrator can update the project team.</p>
+            </div>
+        @endcan
     </div>
     <div class="pagination-wrap">{{ $projects->links() }}</div>
 </x-app-layout>

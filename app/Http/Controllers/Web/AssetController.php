@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Support\MediaStorage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAssetRequest;
 use App\Http\Requests\UploadVersionRequest;
@@ -12,11 +11,11 @@ use App\Models\Client;
 use App\Models\Project;
 use App\Models\Tag;
 use App\Services\AssetWorkflow;
+use App\Support\MediaStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -46,7 +45,7 @@ class AssetController extends Controller
         }
         $search = $filters['q'] ?? null;
         if ($search !== null && $search !== '') {
-            $query->where(fn ($q) => $q->where('title', 'like', '%'.$search.'%')->orWhere('description', 'like', '%'.$search.'%'));
+            $query->where(fn ($q) => $q->whereLike('title', '%'.$search.'%')->orWhereLike('description', '%'.$search.'%'));
         }
         foreach (['client_id', 'project_id'] as $field) {
             if ($filters[$field] ?? null) {
@@ -155,6 +154,7 @@ class AssetController extends Controller
             'tags' => ['sometimes', 'array', 'max:12'],
             'tags.*' => ['integer', 'distinct', 'exists:tags,id'],
             'draft_version_id' => ['sometimes', 'required', 'integer'],
+            'submit_for_review' => ['sometimes', 'boolean', Rule::prohibitedIf(! $request->filled('draft_version_id'))],
             'usage_rights' => ['required_with:draft_version_id', 'string', 'max:500'],
             'expires_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'file' => ['nullable', ...array_slice(UploadVersionRequest::uploadRules()['file'], 1)],
@@ -166,13 +166,18 @@ class AssetController extends Controller
             if (isset($data['draft_version_id'])) {
                 $draft = $asset->versions()->findOrFail($data['draft_version_id']);
                 $workflow->updateDraft($request->user(), $draft, $data, $request->file('file'));
+                if ($request->boolean('submit_for_review')) {
+                    $workflow->submit($request->user(), $draft);
+                }
             }
             $asset->update(['title' => $data['title'], 'description' => $data['description'] ?? null, 'alt_text' => $data['alt_text'] ?? null]);
             $asset->tags()->sync($data['tags'] ?? []);
             $asset->activities()->create(['user_id' => $request->user()->id, 'action' => 'metadata_updated', 'description' => 'Updated the asset title, description, or tags.']);
         });
 
-        return redirect()->route('assets.show', $asset)->with('success', 'Asset details updated.');
+        return redirect()->route('assets.show', $asset)->with('success', $request->boolean('submit_for_review')
+            ? 'Draft updated and submitted for review.'
+            : 'Asset details updated.');
     }
 
     public function download(Request $request, Asset $asset): StreamedResponse

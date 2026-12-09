@@ -17,13 +17,16 @@ class ClientController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('manage-clients');
-        $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
+        $request->validate(['q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1']]);
         $user = $request->user();
         $clients = Client::query()->visibleTo($user)->with('accountManager')->withCount([
             'brands' => fn ($query) => $query->visibleTo($user),
             'projects' => fn ($query) => $query->visibleTo($user),
             'assets' => fn ($query) => $query->visibleTo($user)->whereNull('assets.archived_at'),
-        ])->orderBy('name')->paginate(15);
+        ])->when($request->filled('q'), fn ($query) => $query->where(fn ($search) => $search
+            ->whereLike('name', '%'.$request->string('q').'%')
+            ->orWhereLike('contact_email', '%'.$request->string('q').'%')))
+            ->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
         $managers = User::query()->where('role', Role::AccountManager->value)->where('is_active', true)->orderBy('name')->get();
 
         return view('clients.index', compact('clients', 'managers'));
@@ -34,9 +37,11 @@ class ClientController extends Controller
         Gate::authorize('create', Client::class);
         $data = $request->validate($this->rules());
         $data['brand_name'] = $data['name'];
-        Client::create($data);
+        $client = Client::create($data);
 
-        return redirect()->route('clients.index')->with('success', 'Client created. Add a brand and project to begin uploading assets.');
+        return redirect()->route('clients.index')
+            ->with('success', 'Client created. Next, add a brand for this client.')
+            ->with('created_client_id', $client->id);
     }
 
     public function update(Request $request, Client $client): RedirectResponse

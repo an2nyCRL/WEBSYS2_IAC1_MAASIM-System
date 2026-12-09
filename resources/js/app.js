@@ -185,6 +185,71 @@ Alpine.data('clipboard', () => ({
 
 Alpine.start();
 
+function revealPanel(target, focus = true) {
+    if (!target) return;
+    let current = target;
+    while (current) {
+        if (current instanceof HTMLDetailsElement) current.open = true;
+        current = current.parentElement;
+    }
+    requestAnimationFrame(() => {
+        target.scrollIntoView({ block: 'nearest' });
+        if (!focus) return;
+        const field = [...target.querySelectorAll('input:not([type="hidden"]), select, textarea')]
+            .find(element => !element.disabled && element.getClientRects().length);
+        const destination = field || target.querySelector('summary') || target;
+        if (!destination.matches('a, button, input, select, textarea, summary, [tabindex]')) {
+            destination.setAttribute('tabindex', '-1');
+        }
+        destination.focus({ preventScroll: true });
+    });
+}
+
+function revealHash() {
+    if (!window.location.hash) return;
+    try {
+        revealPanel(document.getElementById(decodeURIComponent(window.location.hash.slice(1))));
+    } catch {}
+}
+
+document.addEventListener('click', event => {
+    const opener = event.target.closest('[data-open-panel]');
+    if (opener) {
+        const panel = document.getElementById(opener.dataset.openPanel);
+        if (panel) {
+            event.preventDefault();
+            revealPanel(panel);
+        }
+        return;
+    }
+    const closer = event.target.closest('[data-close-panel]');
+    if (closer) {
+        const panel = closer.closest('details');
+        if (panel) {
+            panel.open = false;
+            panel.querySelector('summary')?.focus();
+        }
+        return;
+    }
+    const anchor = event.target.closest('a[href^="#"]');
+    if (anchor && anchor.hash.length > 1) {
+        try {
+            revealPanel(document.getElementById(decodeURIComponent(anchor.hash.slice(1))));
+        } catch {}
+    }
+});
+
+document.addEventListener('invalid', event => {
+    let parent = event.target.parentElement;
+    while (parent) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+        parent = parent.parentElement;
+    }
+}, true);
+
+window.addEventListener('hashchange', revealHash);
+if (!document.getElementById('form-errors')) revealHash();
+
 const submittingForms = new Map();
 
 document.addEventListener('submit', event => {

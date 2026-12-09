@@ -25,9 +25,24 @@ class ProjectController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('manage-projects');
-        $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
+        $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'client_id' => ['nullable', 'integer', 'min:1'],
+            'brand_id' => ['nullable', 'integer', 'min:1'],
+            'create' => ['nullable', 'boolean'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
         $user = $request->user();
-        $projects = Project::query()->visibleTo($user)->with(['client', 'brand', 'accountManager', 'designers'])->withCount(['assets' => fn ($query) => $query->whereNull('archived_at')])->orderByDesc('id')->paginate(12);
+        $projects = Project::query()->visibleTo($user)
+            ->with(['client', 'brand', 'accountManager', 'designers'])
+            ->withCount(['assets' => fn ($query) => $query->whereNull('archived_at')])
+            ->when($request->filled('q'), fn ($query) => $query->where(fn ($search) => $search
+                ->whereLike('name', '%'.$request->string('q').'%')
+                ->orWhereHas('client', fn ($client) => $client->whereLike('name', '%'.$request->string('q').'%'))
+                ->orWhereHas('brand', fn ($brand) => $brand->whereLike('name', '%'.$request->string('q').'%'))))
+            ->when($request->filled('client_id'), fn ($query) => $query->where('client_id', $request->integer('client_id')))
+            ->when($request->filled('brand_id'), fn ($query) => $query->where('brand_id', $request->integer('brand_id')))
+            ->orderByDesc('id')->paginate(12)->withQueryString();
         $clients = $user->can('create', Project::class)
             ? Client::query()
                 ->when(! $user->isAdmin(), fn ($query) => $query->where('account_manager_id', $user->id))
@@ -42,7 +57,15 @@ class ProjectController extends Controller
             ? User::query()->where('role', Role::AccountManager->value)->where('is_active', true)->orderBy('name')->get()
             : collect();
 
-        return view('projects.index', compact('projects', 'clients', 'brands', 'designers', 'accountManagers'));
+        $selectedBrand = $request->filled('brand_id')
+            ? Brand::query()->visibleTo($user)->findOrFail($request->integer('brand_id'))
+            : null;
+        $selectedClient = $request->filled('client_id')
+            ? Client::query()->visibleTo($user)->findOrFail($request->integer('client_id'))
+            : $selectedBrand?->client;
+        abort_if($selectedBrand && $selectedClient && $selectedBrand->client_id !== $selectedClient->id, 404);
+
+        return view('projects.index', compact('projects', 'clients', 'brands', 'designers', 'accountManagers', 'selectedBrand', 'selectedClient'));
     }
 
     public function store(Request $request): RedirectResponse

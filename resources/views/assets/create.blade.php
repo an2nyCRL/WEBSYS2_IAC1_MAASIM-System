@@ -1,5 +1,10 @@
 <x-app-layout>
-    <x-page-heading title="Upload asset" description="Choose a project, add the file and its usage rights, then save a draft or send it for review." eyebrow="Asset library">
+    @php
+        $selectedProjectId = old('project_id', request('project_id', $projects->count() === 1 ? $projects->first()->id : null));
+        $reviewer = $projects->firstWhere('id', $selectedProjectId)?->accountManager;
+        $reviewerReady = $reviewer?->is_active && $reviewer?->isAccountManager();
+    @endphp
+    <x-page-heading title="Upload asset" description="Choose a project, add your file, and send it for approval." eyebrow="Asset library">
         <a href="{{ route('assets.index') }}" class="btn btn-secondary">Back to library</a>
     </x-page-heading>
 
@@ -12,12 +17,12 @@
             @endcan
         </x-empty-state>
     @else
-        <form method="POST" action="{{ route('assets.store') }}" enctype="multipart/form-data" x-data="{ reviewerReady: false }" @reviewer-selected="reviewerReady = $event.detail">
+        <form method="POST" action="{{ route('assets.store') }}" enctype="multipart/form-data" x-data="{ reviewerReady: @js($reviewerReady) }" @reviewer-selected="reviewerReady = $event.detail">
             @csrf
             <div class="form-grid">
                 <div class="form-stack">
                     <section class="panel">
-                        <div class="panel-heading"><h2>Project & asset details</h2><span class="form-help">* Required</span></div>
+                        <div class="panel-heading"><h2>Where does this belong?</h2><span class="form-help">* Required</span></div>
                         <div class="panel-body">@include('assets.partials.form')</div>
                     </section>
                     <section class="panel">
@@ -26,21 +31,20 @@
                     </section>
                 </div>
                 <aside class="panel form-guide">
-                    <div class="panel-heading"><h2>Before you upload</h2></div>
+                    <div class="panel-heading"><h2>What happens next?</h2></div>
                     <div class="panel-body">
                         <ul class="guidance-list">
-                            <li><x-icon name="folder"/><span><strong>Check the project</strong><br>The selected project decides who can access the file and which manager reviews it.</span></li>
-                            <li><x-icon name="edit"/><span><strong>Save a draft</strong><br>Keep the file in the team's workspace while you make changes. Clients cannot see drafts.</span></li>
-                            <li><x-icon name="review"/><span><strong>Submit when ready</strong><br>The project manager checks the file and usage rights. Clients get access after approval.</span></li>
-                            <li><x-icon name="shield"/><span><strong>Set the usage terms</strong><br>Use the expiry date if the license or campaign has an end date.</span></li>
+                            <li><x-icon name="review"/><span><strong>Your manager reviews it.</strong><br>Submitting puts the file in their approval queue.</span></li>
+                            <li><x-icon name="download"/><span><strong>Clients get the approved file.</strong><br>Drafts and unapproved versions stay private to your team.</span></li>
                         </ul>
+                        <p class="form-help mt-5">Not ready? Choose <strong>Save draft</strong> and finish it later.</p>
                     </div>
                 </aside>
             </div>
             <div class="form-actions form-actions-sticky">
-                <a href="{{ route('assets.index') }}" class="btn btn-secondary">Cancel</a>
-                <button class="btn btn-secondary" type="submit" name="submit_for_review" value="0">Save draft</button>
-                <button class="btn btn-primary" type="submit" name="submit_for_review" value="1" :disabled="!reviewerReady"><x-icon name="upload"/>Upload & submit</button>
+                <button class="btn btn-primary" type="submit" name="submit_for_review" value="{{ $reviewerReady ? '1' : '0' }}" :value="reviewerReady ? '1' : '0'"><x-icon name="upload"/><span x-text="reviewerReady ? 'Upload & submit' : 'Save draft'">{{ $reviewerReady ? 'Upload & submit' : 'Save draft' }}</span></button>
+                <button class="btn btn-secondary" type="submit" name="submit_for_review" value="0" x-show="reviewerReady" :disabled="!reviewerReady" @disabled(!$reviewerReady) x-cloak>Save draft</button>
+                <a href="{{ route('assets.index') }}" class="text-link">Cancel</a>
             </div>
         </form>
     @endif

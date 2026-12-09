@@ -24,14 +24,22 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('manage-users');
-        $request->validate(['q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1']]);
-        $users = User::query()->with(['brands.client', 'projects'])->when($request->filled('q'), fn ($q) => $q->where(fn ($inner) => $inner->where('name', 'like', '%'.$request->string('q').'%')->orWhere('email', 'like', '%'.$request->string('q').'%')))
+        $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'role' => ['nullable', Rule::enum(Role::class)],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $users = User::query()->with(['brands.client', 'projects'])
+            ->when($request->filled('q'), fn ($query) => $query->where(fn ($search) => $search
+                ->whereLike('name', '%'.$request->string('q').'%')
+                ->orWhereLike('email', '%'.$request->string('q').'%')))
+            ->when($request->filled('role'), fn ($query) => $query->where('role', $request->string('role')->toString()))
             ->orderByDesc('id')->paginate(12)->withQueryString();
-        $clients = Client::query()->orderBy('name')->get();
         $brands = Brand::query()->with('client')->orderBy('name')->get();
         $roles = Role::cases();
+        $pendingCount = User::query()->where('role', Role::Pending)->count();
 
-        return view('users.index', compact('users', 'clients', 'brands', 'roles'));
+        return view('users.index', compact('users', 'brands', 'roles', 'pendingCount'));
     }
 
     public function store(Request $request): RedirectResponse

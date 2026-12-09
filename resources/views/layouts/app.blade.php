@@ -61,7 +61,7 @@
                         <input id="workspace-search" type="search" name="q" maxlength="120" placeholder="Find an asset…" aria-label="Find an asset">
                     </form>
                 @endcan
-                <span class="private-label"><x-icon name="lock"/>Private workspace</span>
+                <a class="workspace-help-link" href="{{ route('dashboard') }}#workspace-help" aria-label="Quick guide"><x-icon name="info"/><span>Quick guide</span></a>
                 <div class="account-menu" x-data="{ open: false }" @keydown.escape="open = false" @click.outside="open = false">
                     <button type="button" class="account-menu-button" @click="open = !open" :aria-expanded="open" aria-haspopup="true" aria-controls="account-menu-panel">
                         <span class="avatar" aria-hidden="true">{{ strtoupper(\Illuminate\Support\Str::substr(auth()->user()->name, 0, 2)) }}</span>
