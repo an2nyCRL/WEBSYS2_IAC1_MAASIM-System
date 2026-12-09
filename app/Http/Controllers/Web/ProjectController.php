@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Web;
 
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Models\Asset;
+use App\Models\AssetVersion;
 use App\Models\Brand;
 use App\Models\Client;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\MediaStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +18,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class ProjectController extends Controller
 {
@@ -87,6 +91,44 @@ class ProjectController extends Controller
         });
 
         return redirect()->route('projects.index')->with('success', 'Project details and assignments updated.');
+    }
+
+    public function destroy(Project $project): RedirectResponse
+    {
+        Gate::authorize('delete', $project);
+        DB::transaction(function () use ($project) {
+            $locked = Project::query()->lockForUpdate()->findOrFail($project->id);
+            Gate::authorize('delete', $locked);
+            $mediaPaths = $locked->assets()
+                ->with('versions')
+                ->get()
+                ->flatMap(fn (Asset $asset): array => array_merge(
+                    [$asset->file_path],
+                    $asset->versions->pluck('file_path')->all(),
+                ))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $locked->designers()->detach();
+            $locked->delete();
+
+            DB::afterCommit(function () use ($mediaPaths): void {
+                foreach ($mediaPaths as $mediaPath) {
+                    try {
+                        if (! AssetVersion::query()->where('file_path', $mediaPath)->exists()
+                            && ! Asset::query()->where('file_path', $mediaPath)->exists()) {
+                            MediaStorage::disk()->delete($mediaPath);
+                        }
+                    } catch (Throwable $exception) {
+                        report($exception);
+                    }
+                }
+            });
+        });
+
+        return redirect()->route('projects.index')->with('success', 'Project deleted.');
     }
 
     private function rules(Request $request, ?Project $project = null): array

@@ -24,14 +24,15 @@ class AssetPolicy
         return $user->is_active && $user->isLeadDesigner();
     }
 
-    public function update(User $user, Asset $asset): bool
-    {
-        return $user->is_active
-            && $user->isLeadDesigner()
-            && $asset->user_id === $user->id
-            && $asset->archived_at === null
-            && $this->view($user, $asset);
-    }
+    
+public function update(User $user, Asset $asset): bool
+{
+    return $user->is_active
+        && $user->isLeadDesigner()
+        && $asset->user_id === $user->id
+        && $asset->archived_at === null
+        && $this->view($user, $asset);
+}
 
     public function uploadVersion(User $user, Asset $asset): bool
     {

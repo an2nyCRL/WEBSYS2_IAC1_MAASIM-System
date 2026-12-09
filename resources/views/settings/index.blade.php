@@ -40,7 +40,7 @@
                 <div class="panel-body settings-list">
                     <label class="switch-row">
                         <input type="checkbox" role="switch" x-model="highContrast" @change="save()">
-                        <span><strong>High contrast</strong><small>Stronger borders and focus outlines, darker secondary text.</small></span>
+                        <span><strong>High contrast</strong><small>Clearer text, stronger borders and focus outlines.</small></span>
                     </label>
                     <label class="switch-row">
                         <input type="checkbox" role="switch" x-model="reduceMotion" @change="save()">

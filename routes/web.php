@@ -34,7 +34,7 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
     Route::get('/approvals', [ApprovalController::class, 'index'])->name('approvals.index');
     Route::resource('clients', ClientController::class)->only(['index', 'store', 'update']);
     Route::resource('brands', BrandController::class)->only(['index', 'store', 'update']);
-    Route::resource('projects', ProjectController::class)->only(['index', 'store', 'update']);
+    Route::resource('projects', ProjectController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('users', UserController::class)->only(['index', 'store', 'update']);
     Route::resource('tags', TagController::class)->only(['index', 'store', 'update']);
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

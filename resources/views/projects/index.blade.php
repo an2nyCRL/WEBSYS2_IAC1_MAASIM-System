@@ -162,6 +162,13 @@
                                                     <p class="form-help">Client and brand stay fixed so existing assets keep their access permissions.</p>
                                                     <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
                                                 </form>
+                                                 @can('delete', $project)
+                                                <form method="POST" action="{{ route('projects.destroy', $project) }}" style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #e7e5e4;" onsubmit="return confirm('Delete ' + {{ \Illuminate\Support\Js::from($project->name) }} + '? This will permanently remove the project and its assets.');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm" style="width: 100%; justify-content: center; background-color: #dc2626; color: #ffffff; border-color: #dc2626;">Delete project</button>
+                                                </form>
+                                            @endcan
                                             </details>
                                         @endcan
                                     </div>

@@ -354,6 +354,23 @@ When upgrading the original starter database, use Projects to assign account man
 - **CHANGELOG.md**: what has been added or changed.
 - **.github/workflows/tests.yml**: GitHub Actions builds the assets and runs the test suite on every push and pull request.
 
+## Email through Brevo
+
+Password-reset and verification emails can be delivered through Brevo's transactional email API. `app/Mail/Transports/BrevoTransport.php` is registered as the `brevo` mailer in `AppServiceProvider`.
+
+1. In Brevo, open **SMTP & API > API Keys** and create a key.
+2. In Brevo, open **Senders, Domains & Dedicated IPs** and verify the address you send from.
+3. Add these to **.env** (never commit the key):
+
+~~~dotenv
+MAIL_MAILER=brevo
+BREVO_API_KEY=your_brevo_api_key
+MAIL_FROM_ADDRESS=your_verified_sender@example.com
+MAIL_FROM_NAME=MAASIM
+~~~
+
+4. Run `php artisan config:clear`, then use **Forgot password** to test. With `MAIL_MAILER=log` emails are only written to `storage/logs/laravel.log`.
+
 ## Tests and development
 
 Run the automated suite:

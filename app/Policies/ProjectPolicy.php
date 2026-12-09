@@ -28,4 +28,11 @@ class ProjectPolicy
         return $user->is_active && $user->isAdmin()
             && Project::query()->visibleTo($user)->whereKey($project->id)->exists();
     }
+
+    public function delete(User $user, Project $project): bool
+    {
+        return $user->is_active
+            && ($user->isAdmin() || $user->isAccountManager())
+            && Project::query()->visibleTo($user)->whereKey($project->id)->exists();
+    }
 }

@@ -73,10 +73,13 @@ class InclusiveUiTest extends TestCase
 
     public function test_preview_alt_falls_back_to_the_title_and_edit_form_offers_the_field(): void
     {
-        $admin = User::factory()->admin()->create();
-        $asset = Asset::factory()->create(['title' => 'Plain title', 'alt_text' => null]);
+        $designer = User::factory()->leadDesigner()->create();
+        $asset = Asset::factory()->for($designer, 'designer')->create([
+            'title' => 'Plain title',
+            'alt_text' => null,
+        ]);
 
-        $this->actingAs($admin)->get(route('assets.show', $asset))
+        $this->actingAs($designer)->get(route('assets.show', $asset))
             ->assertOk()
             ->assertSee('alt="Preview of Plain title"', false);
 
@@ -88,10 +91,10 @@ class InclusiveUiTest extends TestCase
 
     public function test_validation_rejects_overlong_alt_text(): void
     {
-        $admin = User::factory()->admin()->create();
-        $asset = Asset::factory()->create();
+        $designer = User::factory()->leadDesigner()->create();
+        $asset = Asset::factory()->for($designer, 'designer')->create();
 
-        $this->actingAs($admin)->patch(route('assets.update', $asset), [
+        $this->actingAs($designer)->patch(route('assets.update', $asset), [
             'title' => 'Title',
             'alt_text' => str_repeat('a', 301),
         ])->assertSessionHasErrors('alt_text');

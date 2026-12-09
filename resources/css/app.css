@@ -3357,6 +3357,11 @@ html[data-theme="dark"] body {
     color: var(--ink);
 }
 
+html[data-theme="dark"] .form-help,
+html[data-theme="dark"] .muted {
+    color: var(--muted);
+}
+
 html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
@@ -3545,4 +3550,60 @@ html[data-theme="dark"] .assignment-row:hover,
 html[data-theme="dark"] .empty-state {
     background: #16231d !important;
     border-color: #2c4036;
+}
+
+html[data-theme="dark"] .form-label,
+html[data-theme="dark"] .asset-card h3,
+html[data-theme="dark"] .checkbox-line,
+html[data-theme="dark"] .guidance-list strong,
+html[data-theme="dark"] .data-table td,
+html[data-theme="dark"] .data-table .primary-cell {
+    color: var(--ink);
+}
+
+html[data-theme="dark"] .data-table th,
+html[data-theme="dark"] .data-table .secondary-cell,
+html[data-theme="dark"] .token-reveal p {
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .activity-symbol,
+html[data-theme="dark"] .asset-published,
+html[data-theme="dark"] .drop-zone .upload-icon,
+html[data-theme="dark"] .guidance-list .icon,
+html[data-theme="dark"] .empty-state-icon,
+html[data-theme="dark"] .review-card-type,
+html[data-theme="dark"] .text-green-600 {
+    color: var(--green);
+}
+
+html[data-theme="dark"][data-contrast="more"] {
+    --muted: #c4d6cc;
+    --line: #81998b;
+}
+
+html[data-theme="dark"][data-contrast="more"] .form-help,
+html[data-theme="dark"][data-contrast="more"] .muted {
+    color: #c4d6cc;
+}
+
+html[data-theme="dark"][data-contrast="more"] .btn,
+html[data-theme="dark"][data-contrast="more"] input,
+html[data-theme="dark"][data-contrast="more"] select,
+html[data-theme="dark"][data-contrast="more"] textarea,
+html[data-theme="dark"][data-contrast="more"] .panel,
+html[data-theme="dark"][data-contrast="more"] .asset-card,
+html[data-theme="dark"][data-contrast="more"] .choice span,
+html[data-theme="dark"][data-contrast="more"] .account-menu-panel {
+    border-color: #81998b;
+}
+
+html[data-theme="dark"][data-contrast="more"] a:focus-visible,
+html[data-theme="dark"][data-contrast="more"] button:focus-visible,
+html[data-theme="dark"][data-contrast="more"] summary:focus-visible,
+html[data-theme="dark"][data-contrast="more"] input:focus-visible,
+html[data-theme="dark"][data-contrast="more"] select:focus-visible,
+html[data-theme="dark"][data-contrast="more"] textarea:focus-visible {
+    outline-color: #f6e58d;
+    box-shadow: 0 0 0 7px #e4eee8;
 }
