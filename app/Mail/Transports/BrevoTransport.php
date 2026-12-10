@@ -57,7 +57,7 @@ class BrevoTransport extends AbstractApiTransport
 
         $attachments = [];
         foreach ($email->getAttachments() as $attachment) {
-            $content = $attachment->bodyToString();
+            $content = $attachment->getBody();
             $attachments[] = [
                 'name' => $attachment->getFilename() ?? 'attachment',
                 'content' => base64_encode($content),
