@@ -1,0 +1,12 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:9090 {
+	bind 127.0.0.1
+	reverse_proxy host.docker.internal:8000 {
+		trusted_proxies 127.0.0.1/32 ::1/128
+	}
+}

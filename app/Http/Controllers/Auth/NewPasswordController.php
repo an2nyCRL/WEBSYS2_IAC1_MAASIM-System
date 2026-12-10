@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\ValidPasswordInput;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,17 +33,21 @@ class NewPasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
+
         $validated = $request->validate([
             'token' => ['bail', 'required', 'string'],
-            'email' => ['bail', 'required', 'string', 'email'],
-            'password' => ['bail', 'required', 'string', 'confirmed', Rules\Password::defaults()],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255'],
+            'password' => ['bail', 'required', 'string', new ValidPasswordInput, 'confirmed', Rules\Password::defaults()],
         ]);
 
         // Here we will attempt to reset the user's password. If it is successful we
         // will update the password on an actual user model and persist it to the
         // database. Otherwise we will parse the error and return the response.
         $status = Password::reset(
-            $validated,
+            [...$validated, 'is_active' => true],
             function (User $user, string $password): void {
                 DB::transaction(function () use ($user, $password): void {
                     $user->forceFill([
@@ -68,6 +73,6 @@ class NewPasswordController extends Controller
         return $status == Password::PASSWORD_RESET
                     ? redirect()->route('login')->with('status', __($status))
                     : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+                        ->withErrors(['email' => __(Password::INVALID_TOKEN)]);
     }
 }

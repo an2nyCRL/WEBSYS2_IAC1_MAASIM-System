@@ -2,17 +2,16 @@
 
 namespace App\Services;
 
-use App\Support\MediaStorage;
 use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\AssetVersion;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\MediaStorage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -30,9 +29,7 @@ class AssetWorkflow
 
         $project = Project::query()->visibleTo($user)->with(['brand', 'accountManager'])->findOrFail($data['project_id']);
 
-        if (! $project->brand || $project->brand->client_id !== $project->client_id) {
-            throw ValidationException::withMessages(['project_id' => 'Choose a project with a valid brand and client.']);
-        }
+        $this->ensureProjectBrand($project);
 
         if (! empty($data['submit_for_review'])) {
             $this->ensureReviewer($project);
@@ -46,9 +43,14 @@ class AssetWorkflow
                     MediaStorage::disk()->delete($metadata['file_path']);
                 });
 
+                $user = User::query()->lockForUpdate()->findOrFail($user->id);
+                Gate::forUser($user)->authorize('create', Asset::class);
+                $project = Project::query()->visibleTo($user)->with(['brand', 'accountManager'])
+                    ->lockForUpdate()->findOrFail($project->id);
+                $this->ensureProjectBrand($project);
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
                 if ($status === AssetStatus::Pending) {
-                    $this->ensureReviewer(Project::query()->with('accountManager')->findOrFail($project->id));
+                    $this->ensureReviewer($project);
                 }
                 $expiresAt = $this->expiration($data['expires_at'] ?? null);
 
@@ -99,7 +101,8 @@ class AssetWorkflow
      */
     public function uploadVersion(User $user, Asset $asset, array $data, UploadedFile $file): AssetVersion
     {
-        Gate::forUser($user)->authorize('uploadVersion', $asset);
+        Gate::forUser($user)->authorize('update', $asset);
+        $this->ensureNoUnfinishedVersion($asset);
         if (! empty($data['submit_for_review'])) {
             $this->ensureReviewer($asset->project()->with('accountManager')->firstOrFail());
         }
@@ -111,13 +114,11 @@ class AssetWorkflow
                     MediaStorage::disk()->delete($metadata['file_path']);
                 });
 
+                $user = User::query()->lockForUpdate()->findOrFail($user->id);
                 $lockedAsset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
-                Gate::forUser($user)->authorize('uploadVersion', $lockedAsset);
+                Gate::forUser($user)->authorize('update', $lockedAsset);
+                $this->ensureNoUnfinishedVersion($lockedAsset);
                 $latest = $lockedAsset->latestVersion;
-
-                if ($latest && in_array($latest->status, [AssetStatus::Draft, AssetStatus::Pending], true)) {
-                    throw ValidationException::withMessages(['file' => 'Finish the current draft or review before uploading another version.']);
-                }
 
                 $number = ($latest?->version ?? 0) + 1;
                 $status = ! empty($data['submit_for_review']) ? AssetStatus::Pending : AssetStatus::Draft;
@@ -174,7 +175,7 @@ class AssetWorkflow
             $asset = Asset::query()->lockForUpdate()->findOrFail($version->asset_id);
             $lockedVersion = $asset->versions()->whereKey($version->id)->lockForUpdate()->firstOrFail();
 
-            Gate::forUser($user)->authorize('submit', $asset);
+            Gate::forUser($user)->authorize('update', $asset);
             $this->ensureLatest($asset, $lockedVersion);
 
             if ($lockedVersion->status !== AssetStatus::Draft) {
@@ -368,6 +369,13 @@ class AssetWorkflow
         $asset->refresh();
     }
 
+    private function ensureProjectBrand(Project $project): void
+    {
+        if (! $project->brand || $project->brand->client_id !== $project->client_id) {
+            throw ValidationException::withMessages(['project_id' => 'Choose a project with a valid brand and client.']);
+        }
+    }
+
     private function ensureReviewer(Project $project): void
     {
         $manager = $project->accountManager;
@@ -446,6 +454,13 @@ class AssetWorkflow
     {
         if ($asset->latestVersion?->id !== $version->id) {
             throw ValidationException::withMessages(['version' => 'This version has been replaced by a newer revision.']);
+        }
+    }
+
+    private function ensureNoUnfinishedVersion(Asset $asset): void
+    {
+        if (in_array($asset->latestVersion?->status, [AssetStatus::Draft, AssetStatus::Pending], true)) {
+            throw ValidationException::withMessages(['file' => 'Finish the current draft or review before uploading another version.']);
         }
     }
 

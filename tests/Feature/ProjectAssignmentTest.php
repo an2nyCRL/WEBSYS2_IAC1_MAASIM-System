@@ -96,6 +96,36 @@ class ProjectAssignmentTest extends TestCase
         $this->assertSame(0, Project::visibleTo($brand->client->accountManager)->count());
     }
 
+    public function test_updating_project_details_preserves_omitted_designer_assignments(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $asset = Asset::factory()->draft()->create();
+        $project = $asset->project;
+
+        $this->actingAs($admin)->patch(route('projects.update', $project), [
+            ...$this->projectPayload($project),
+            'name' => 'Updated campaign name',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('projects.index'));
+
+        $this->assertSame('Updated campaign name', $project->fresh()->name);
+        $this->assertSame([$asset->user_id], $project->designers()->pluck('users.id')->all());
+    }
+
+    public function test_an_empty_designer_selection_explicitly_clears_project_assignments(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $asset = Asset::factory()->draft()->create();
+        $project = $asset->project;
+
+        $this->actingAs($admin)->patch(route('projects.update', $project), [
+            ...$this->projectPayload($project),
+            'designer_ids' => '',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('projects.index'));
+
+        $this->assertSame([], $project->designers()->pluck('users.id')->all());
+        $this->assertModelExists($asset);
+    }
+
     public function test_an_explicit_empty_assignment_removes_project_access_without_falling_back_to_the_client_contact(): void
     {
         $admin = User::factory()->admin()->create();

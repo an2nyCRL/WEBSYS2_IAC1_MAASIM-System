@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -26,28 +27,20 @@ class PasswordResetLinkController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
-            'email' => ['required', 'email'],
-        ]);
-
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        try {
-            $status = Password::sendResetLink(
-                $request->only('email')
-            );
-        } catch (\Throwable $exception) {
-            // Usually a mail server problem (wrong MAIL_* settings). Log it and stay on the page.
-            report($exception);
-
-            return back()->withInput($request->only('email'))
-                ->withErrors(['email' => 'We could not send the email right now. Please try again later or contact an administrator.']);
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
         }
 
-        return $status == Password::RESET_LINK_SENT
-                    ? back()->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+        $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+        ]);
+
+        try {
+            Password::sendResetLink([...$request->only('email'), 'is_active' => true]);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        return back()->with('status', 'If this email matches an active account, check your inbox for a reset link. If it does not arrive, try again later or contact an administrator.');
     }
 }

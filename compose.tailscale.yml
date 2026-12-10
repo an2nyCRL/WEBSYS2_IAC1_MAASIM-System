@@ -1,0 +1,35 @@
+name: maasim-tunnel
+
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    container_name: maasim-remote-tunnel
+    hostname: maasim-host
+    entrypoint: /usr/local/bin/tailscaled
+    command:
+      - --tun=userspace-networking
+      - --state=/var/lib/tailscale/tailscaled.state
+      - --socket=/var/run/tailscale/tailscaled.sock
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    restart: unless-stopped
+
+  relay:
+    image: caddy:2
+    container_name: maasim-web-relay
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_started
+        restart: true
+    volumes:
+      - type: bind
+        source: ./Caddyfile.tailscale
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+
+volumes:
+  tailscale-state:

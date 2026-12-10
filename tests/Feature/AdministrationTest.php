@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\Brand;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -119,5 +120,60 @@ class AdministrationTest extends TestCase
         $this->assertNotSame($oldSessionId, session()->getId());
         $this->get('/users')->assertOk();
         $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_deactivating_a_designer_removes_their_project_assignments(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $designer = User::factory()->leadDesigner()->create();
+        $project = Project::factory()->create();
+        $project->designers()->attach($designer);
+
+        $this->actingAs($admin)->patch('/users/'.$designer->id, [
+            'name' => $designer->name,
+            'email' => $designer->email,
+            'role' => 'lead_designer',
+            'is_active' => false,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('users.index'));
+
+        $this->assertFalse($designer->fresh()->is_active);
+        $this->assertDatabaseMissing('project_user', ['project_id' => $project->id, 'user_id' => $designer->id]);
+        $this->assertModelExists($project);
+    }
+
+    public function test_an_admin_revoked_after_authentication_cannot_create_an_account(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create();
+        $this->actingAs($admin);
+        User::whereKey($admin->id)->update(['is_active' => false]);
+
+        $this->post('/users', [
+            'name' => 'Stale Authorization',
+            'email' => 'not-created@example.test',
+            'password' => 'NewAccount!2026',
+            'role' => 'admin',
+            'is_active' => true,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'not-created@example.test']);
+    }
+
+    public function test_an_admin_demoted_after_authentication_cannot_change_another_account(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create();
+        $target = User::factory()->pending()->create();
+        $this->actingAs($admin);
+        User::whereKey($admin->id)->update(['role' => Role::Pending->value]);
+
+        $this->patch('/users/'.$target->id, [
+            'name' => $target->name,
+            'email' => $target->email,
+            'role' => 'admin',
+            'is_active' => true,
+        ])->assertForbidden();
+
+        $this->assertSame(Role::Pending, $target->fresh()->role);
     }
 }

@@ -60,4 +60,18 @@ class CreateAdministratorTest extends TestCase
 
         $this->assertSame(0, User::count());
     }
+
+    public function test_the_bootstrap_command_rejects_a_password_that_bcrypt_cannot_hash(): void
+    {
+        $password = "Invalid\0Password!2026";
+
+        $this->artisan('maasim:create-admin')
+            ->expectsQuestion('Administrator name', 'Agency Owner')
+            ->expectsQuestion('Administrator email', 'owner@example.test')
+            ->expectsQuestion('Administrator password', $password)
+            ->expectsQuestion('Confirm password', $password)
+            ->assertExitCode(1);
+
+        $this->assertSame(0, User::count());
+    }
 }

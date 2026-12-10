@@ -34,6 +34,12 @@
                 @endif
             @endif
         </div>
+        <div class="form-field">
+            <label for="profile_current_password" class="form-label">Current password</label>
+            <input id="profile_current_password" name="current_password" type="password" autocomplete="current-password" aria-describedby="profile-password-help{{ $errors->has('current_password') ? ' profile-password-error' : '' }}" @if($errors->has('current_password')) aria-invalid="true" @endif>
+            <p id="profile-password-help" class="form-help">Required only when changing your email. An email change signs out your other devices and revokes integration tokens.</p>
+            <x-input-error id="profile-password-error" :messages="$errors->get('current_password')" />
+        </div>
         <div class="flex flex-wrap items-center gap-4">
             <button type="submit" class="btn btn-primary">Save details</button>
             @if(session('status') === 'profile-updated')

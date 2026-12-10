@@ -57,7 +57,7 @@ class BrevoTransport extends AbstractApiTransport
 
         $attachments = [];
         foreach ($email->getAttachments() as $attachment) {
-            $content = $attachment->bodyToString();
+            $content = $attachment->getBody();
             $attachments[] = [
                 'name' => $attachment->getFilename() ?? 'attachment',
                 'content' => base64_encode($content),
@@ -68,6 +68,8 @@ class BrevoTransport extends AbstractApiTransport
         }
 
         $response = $this->client->request('POST', 'https://api.brevo.com/v3/smtp/email', [
+            'timeout' => 10,
+            'max_duration' => 15,
             'headers' => [
                 'accept' => 'application/json',
                 'api-key' => $this->apiKey,

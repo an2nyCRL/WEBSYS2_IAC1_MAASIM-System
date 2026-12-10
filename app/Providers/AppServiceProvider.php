@@ -14,6 +14,8 @@ use App\Policies\AssetVersionPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\ClientPolicy;
 use App\Policies\ProjectPolicy;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -32,6 +34,22 @@ class AppServiceProvider extends ServiceProvider
     {
         Mail::extend('brevo', fn (array $config) => new BrevoTransport(config('services.brevo.key')));
 
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.url'), '/').route('password.reset', [
+            'token' => $token,
+            'email' => $user->getEmailForPasswordReset(),
+        ], false));
+
+        VerifyEmail::createUrlUsing(function (User $user): string {
+            $url = clone app('url');
+            $url->useOrigin(config('app.url'));
+            $url->forceScheme(parse_url((string) config('app.url'), PHP_URL_SCHEME));
+
+            return $url->temporarySignedRoute('verification.verify', now()->addMinutes(config('auth.verification.expire', 60)), [
+                'id' => $user->getKey(),
+                'hash' => sha1($user->getEmailForVerification()),
+            ]);
+        });
+
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(AssetVersion::class, AssetVersionPolicy::class);
         Gate::policy(Client::class, ClientPolicy::class);
@@ -47,5 +65,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-tokens', fn (User $user) => $user->is_active && ($user->isAdmin() || $user->isApiDeveloper()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)->by($request->user()?->id ?: $request->ip()));
+
+        foreach (['registration' => 10, 'password-recovery' => 5, 'password-reset' => 10, 'login-ip' => 60] as $name => $attempts) {
+            RateLimiter::for($name, fn (Request $request) => Limit::perMinute($attempts)->by($request->ip()));
+        }
+
+        RateLimiter::for('password-confirm', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id.'|'.$request->ip()));
     }
 }

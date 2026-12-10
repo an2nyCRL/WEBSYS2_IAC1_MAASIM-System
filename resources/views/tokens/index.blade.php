@@ -1,5 +1,7 @@
 <x-app-layout>
-    <x-page-heading title="API access" description="Create access tokens for integrations that use approved assets." eyebrow="Integrations" />
+    <x-page-heading title="API access" description="Connect an integration to the approved files it is allowed to use." eyebrow="Integrations">
+        <a href="#new-token" data-open-panel="new-token" class="btn btn-primary"><x-icon name="plus"/>Create token</a>
+    </x-page-heading>
 
     @if(session('token'))
         <section class="token-reveal" x-data="clipboard" aria-labelledby="new-token-heading">
@@ -19,7 +21,7 @@
     @endif
 
     <div class="management-list">
-        <details class="panel creation-panel" id="new-token" @if($errors->any()) open @endif>
+        <details class="panel creation-panel" id="new-token" @if($errors->any() || $tokens->total() === 0) open @endif>
             <summary class="panel-heading"><span class="inline-flex items-center gap-2"><x-icon name="plus" />Create token</span><span class="form-help">Choose access and an expiry date</span></summary>
             <form method="POST" action="{{ route('tokens.store') }}" class="panel-body form-stack">
                 @csrf
@@ -34,6 +36,7 @@
                                 @endforeach
                             </select>
                             <p class="form-help">Need an account? Create an API Developer and assign brands in <a href="{{ route('users.index') }}" class="text-link">People & access</a>.</p>
+                            <x-input-error :messages="$errors->get('integration_user_id')"/>
                         </div>
                     @else
                         <input type="hidden" name="integration_user_id" value="{{ auth()->id() }}">
@@ -42,6 +45,7 @@
                         <label for="token-name" class="form-label">Token name</label>
                         <input type="text" id="token-name" name="name" value="{{ old('name') }}" required maxlength="100" placeholder="For example: Campaign delivery">
                         <p class="form-help">Use a name that identifies the integration or device.</p>
+                        <x-input-error :messages="$errors->get('name')"/>
                     </div>
                 </div>
                 <div class="form-row">
@@ -50,6 +54,7 @@
                         <label class="checkbox-line"><input type="checkbox" name="abilities[]" value="assets:read" @checked(in_array('assets:read', (array) old('abilities', session()->hasOldInput() ? [] : ['assets:read', 'assets:download'])))><span>Read asset metadata</span></label>
                         <label class="checkbox-line"><input type="checkbox" name="abilities[]" value="assets:download" @checked(in_array('assets:download', (array) old('abilities', session()->hasOldInput() ? [] : ['assets:read', 'assets:download'])))><span>Download approved files</span></label>
                         <p class="form-help">Choose at least one action. Brand assignments still apply to every request.</p>
+                        <x-input-error :messages="$errors->get('abilities')"/>
                     </fieldset>
                     <div class="form-field">
                         <label for="token-expiry" class="form-label">Expires after</label>
@@ -59,6 +64,7 @@
                             @endforeach
                         </select>
                         <p class="form-help">After expiry, create a replacement token and update your integration.</p>
+                        <x-input-error :messages="$errors->get('expires_in')"/>
                     </div>
                 </div>
                 @if($integrationUsers->every(fn ($integration) => $integration->brands->isEmpty()))
@@ -67,7 +73,7 @@
                         <p>{{ auth()->user()->isAdmin() ? 'Assign at least one brand to an active API Developer before creating a token.' : 'Your account has no assigned brands. Ask an administrator to assign brand access before creating a token.' }}</p>
                     </div>
                 @endif
-                <div><button type="submit" class="btn btn-primary" @disabled($integrationUsers->every(fn ($integration) => $integration->brands->isEmpty()))><x-icon name="key" />Create token</button></div>
+                <div class="form-actions"><button type="submit" class="btn btn-primary" @disabled($integrationUsers->every(fn ($integration) => $integration->brands->isEmpty()))><x-icon name="key" />Create token</button><button type="button" class="btn btn-secondary" data-close-panel>Cancel</button></div>
             </form>
         </details>
 
@@ -124,13 +130,18 @@
         </section>
         <div class="pagination-wrap">{{ $tokens->links() }}</div>
 
-        <section class="panel">
-            <div class="panel-heading"><h2>Make your first request</h2><span class="tag">Bearer token</span></div>
+        <details class="panel disclosure" @if(session('token')) open @endif>
+            <summary class="disclosure-summary"><span><x-icon name="key"/>Make your first request</span><span class="form-help">Example and endpoints</span></summary>
             <div class="panel-body form-stack">
                 <p class="form-help">Replace YOUR_TOKEN with your token. Only approved, available files from the integration account's assigned brands are returned.</p>
-                <pre class="code-block">curl -H "Authorization: Bearer YOUR_TOKEN" \
+                <div x-data="clipboard">
+                <pre class="code-block" x-ref="requestExample">curl -H "Authorization: Bearer YOUR_TOKEN" \
      -H "Accept: application/json" \
      "{{ url('/api/assets') }}"</pre>
+                <button type="button" class="btn btn-secondary btn-sm mt-3" @click="copy($refs.requestExample.textContent)" x-text="copied ? 'Copied' : 'Copy example'">Copy example</button>
+                <p class="form-help" role="status" x-show="copied" x-cloak>Example copied. Replace YOUR_TOKEN before running it.</p>
+                <p class="form-help" role="alert" x-show="error" x-text="error" x-cloak></p>
+                </div>
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead><tr><th scope="col">Endpoint</th><th scope="col">Response</th></tr></thead>
@@ -143,6 +154,6 @@
                 </div>
                 <p class="form-help">Keep tokens in server settings. Revoke a token if it is shared accidentally or the integration no longer needs access.</p>
             </div>
-        </section>
+        </details>
     </div>
 </x-app-layout>

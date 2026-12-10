@@ -12,7 +12,7 @@ class UploadVersionRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->can('uploadVersion', $this->route('asset')) ?? false;
+        return $this->user()?->can('update', $this->route('asset')) ?? false;
     }
 
     /**

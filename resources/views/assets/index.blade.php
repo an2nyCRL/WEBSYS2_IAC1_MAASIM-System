@@ -1,10 +1,11 @@
 <x-app-layout>
     @php
         $isClient = auth()->user()->isClientRep();
-        $statusLabels = ['available' => 'Ready to share', 'draft' => 'Draft', 'pending' => 'In review', 'approved' => 'Latest version approved', 'rejected' => 'Needs revision', 'expired' => 'Expired', 'archived' => 'Archived'];
+        $statusLabels = ['available' => 'Ready to share', 'draft' => 'Draft', 'pending' => 'Awaiting approval', 'approved' => 'Latest version approved', 'rejected' => 'Changes requested', 'expired' => 'Expired', 'archived' => 'Archived'];
         $typeLabels = ['image' => 'Images', 'video' => 'Videos', 'document' => 'PDF documents', 'pdf' => 'PDF', 'png' => 'PNG', 'jpg' => 'JPG', 'jpeg' => 'JPEG', 'webp' => 'WEBP', 'gif' => 'GIF', 'mp4' => 'MP4', 'mov' => 'MOV'];
         $filterKeys = $isClient ? ['q', 'client_id', 'project_id', 'tag_id', 'type'] : ['q', 'client_id', 'brand_id', 'project_id', 'tag_id', 'status', 'type'];
         $activeFilters = collect(request()->only($filterKeys))->reject(fn ($value) => $value === null || $value === '');
+        $moreFilterCount = $activeFilters->only(['client_id', 'brand_id', 'tag_id', 'type'])->count();
         $filterNames = [
             'q' => 'Search: '.request('q'),
             'client_id' => $clients->firstWhere('id', request('client_id'))?->name ?? 'Selected client',
@@ -18,7 +19,7 @@
 
     <x-page-heading title="Asset library" :description="$isClient ? 'Your approved files, ready to use. Open an asset to check its usage rights and download the current version.' : 'Find files across your projects. Check the latest version, review status, and usage rights in one place.'" eyebrow="Your workspace">
         @can('create', \App\Models\Asset::class)
-            <a href="{{ route('assets.create') }}" class="btn btn-primary"><x-icon name="upload"/>Upload asset</a>
+            <a href="{{ route('assets.create', request()->only('project_id')) }}" class="btn btn-primary"><x-icon name="upload"/>Upload asset</a>
         @endcan
     </x-page-heading>
 
@@ -37,26 +38,6 @@
             </div>
             <div class="filter-line">
                 <div class="filter-select">
-                    <label for="filter-client">Client</label>
-                    <select name="client_id" id="filter-client">
-                        <option value="">All clients</option>
-                        @foreach($clients as $client)
-                            <option value="{{ $client->id }}" @selected(request('client_id') == $client->id)>{{ $client->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                @unless($isClient)
-                    <div class="filter-select">
-                        <label for="filter-brand">Brand</label>
-                        <select name="brand_id" id="filter-brand">
-                            <option value="">All brands</option>
-                            @foreach($brands as $brand)
-                                <option value="{{ $brand->id }}" @selected(request('brand_id') == $brand->id)>{{ $brand->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endunless
-                <div class="filter-select">
                     <label for="filter-project">Project</label>
                     <select name="project_id" id="filter-project">
                         <option value="">All projects</option>
@@ -65,18 +46,9 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="filter-select">
-                    <label for="filter-tag">Tag</label>
-                    <select name="tag_id" id="filter-tag">
-                        <option value="">All tags</option>
-                        @foreach($tags as $tag)
-                            <option value="{{ $tag->id }}" @selected(request('tag_id') == $tag->id)>{{ $tag->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
                 @unless($isClient)
                     <div class="filter-select">
-                        <label for="filter-status">Status & availability</label>
+                        <label for="filter-status">Status</label>
                         <select name="status" id="filter-status">
                             <option value="">All statuses</option>
                             @foreach($statusLabels as $value => $label)
@@ -86,15 +58,6 @@
                     </div>
                 @endunless
                 <div class="filter-select">
-                    <label for="filter-type">File type</label>
-                    <select name="type" id="filter-type">
-                        <option value="">All formats</option>
-                        @foreach($typeLabels as $value => $label)
-                            <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="filter-select">
                     <label for="filter-sort">Sort by</label>
                     <select name="sort" id="filter-sort">
                         @foreach(['newest' => 'Recently updated', 'oldest' => 'Oldest update', 'title' => 'Title A to Z', 'title_desc' => 'Title Z to A'] as $value => $label)
@@ -103,10 +66,52 @@
                     </select>
                 </div>
             </div>
-            <div class="filter-line justify-between">
-                <p class="form-help">Only files you have access to appear here.</p>
-                <button type="submit" class="btn btn-secondary btn-sm">Apply filters</button>
-            </div>
+            <details class="disclosure" @if($moreFilterCount) open @endif>
+                <summary class="disclosure-summary"><span>More filters @if($moreFilterCount)<span class="tag">{{ $moreFilterCount }} active</span>@endif</span><span class="form-help">{{ $isClient ? 'Client, tag & file type' : 'Client, brand, tag & file type' }}</span></summary>
+                <div class="disclosure-body form-stack">
+                    <div class="filter-line">
+                        <div class="filter-select">
+                            <label for="filter-client">Client</label>
+                            <select name="client_id" id="filter-client">
+                                <option value="">All clients</option>
+                                @foreach($clients as $client)
+                                    <option value="{{ $client->id }}" @selected(request('client_id') == $client->id)>{{ $client->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        @unless($isClient)
+                            <div class="filter-select">
+                                <label for="filter-brand">Brand</label>
+                                <select name="brand_id" id="filter-brand">
+                                    <option value="">All brands</option>
+                                    @foreach($brands as $brand)
+                                        <option value="{{ $brand->id }}" @selected(request('brand_id') == $brand->id)>{{ $brand->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endunless
+                        <div class="filter-select">
+                            <label for="filter-tag">Tag</label>
+                            <select name="tag_id" id="filter-tag">
+                                <option value="">All tags</option>
+                                @foreach($tags as $tag)
+                                    <option value="{{ $tag->id }}" @selected(request('tag_id') == $tag->id)>{{ $tag->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="filter-select">
+                            <label for="filter-type">File type</label>
+                            <select name="type" id="filter-type">
+                                <option value="">All formats</option>
+                                @foreach($typeLabels as $value => $label)
+                                    <option value="{{ $value }}" @selected(request('type') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions"><button type="submit" class="btn btn-secondary btn-sm">Apply filters</button></div>
+                </div>
+            </details>
         </form>
 
         @if($activeFilters->isNotEmpty())

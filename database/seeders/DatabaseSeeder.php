@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Support\MediaStorage;
 use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\AssetActivity;
@@ -12,10 +11,17 @@ use App\Models\Client;
 use App\Models\Project;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\MediaStorage;
+use App\Support\ValidPasswordInput;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 class DatabaseSeeder extends Seeder
 {
@@ -28,6 +34,7 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
+        $plainPassword = $this->demoPassword();
         $manifest = json_decode(file_get_contents(database_path('seed-assets/manifest.json')), true, flags: JSON_THROW_ON_ERROR);
 
         foreach ($manifest as $sample) {
@@ -36,8 +43,8 @@ class DatabaseSeeder extends Seeder
 
         $this->command?->info('MAASIM demo: creating people, clients, brands, tags, and project assignments...');
 
-        DB::transaction(function () use ($manifest): void {
-            $password = Hash::make('MaasimDemo!2026');
+        DB::transaction(function () use ($manifest, $plainPassword): void {
+            $password = Hash::make($plainPassword);
             $credentials = ['password' => $password];
 
             User::factory()->admin()->create($credentials + ['name' => 'Alex Morgan', 'email' => 'admin@maasim.test']);
@@ -363,13 +370,38 @@ class DatabaseSeeder extends Seeder
             $this->insertBatches('asset_activities', $activityRows);
             $modelCount = User::count() + 10 + 20 + 100 + count($assetRows) + count($versionRows) + count($activityRows) + count($tagIds);
             $this->command?->info('MAASIM demo: prepared '.$modelCount.' model records (plus '.count($tagLinks).' tag links) and committing the transaction...');
+            $summary = 'MAASIM demo ready: 50 users, 10 clients, 20 brands, 100 projects, '.count($assetRows).' assets, '.count($versionRows).' versions, '.count($activityRows).' activities, 40 tags ('.$modelCount.' model records), and sample files.';
+            DB::afterCommit(function () use ($plainPassword, $summary): void {
+                $this->command?->info($summary);
+                $this->command?->line('Demo account password: '.OutputFormatter::escape($plainPassword));
+                $this->command?->warn('Save this password privately. These accounts are for demonstration. Secure or deactivate sample accounts before public access.');
+            });
         });
-
-        $this->command?->info('MAASIM demo ready: 50 users, 10 clients, 20 brands, 100 projects, '.Asset::count().' assets, '.AssetVersion::count().' versions, '.AssetActivity::count().' activities, 40 tags ('.(User::count() + Client::count() + Brand::count() + Project::count() + Asset::count() + AssetVersion::count() + AssetActivity::count() + Tag::count()).' model records), and sample files.');
-        $this->command?->info('Demo account password: MaasimDemo!2026');
     }
 
-    private function activityRow(int $assetId, int $versionId, int $userId, string $action, string $description, \Carbon\CarbonInterface $when): array
+    private function demoPassword(): string
+    {
+        $configured = config('demo.password');
+        if ($configured === null || $configured === '') {
+            return Str::random(32).'Aa1!';
+        }
+
+        $data = Validator::make(['DEMO_PASSWORD' => $configured], [
+            'DEMO_PASSWORD' => [
+                'bail', 'required', 'string', new ValidPasswordInput,
+                Password::min(12)->mixedCase()->numbers()->symbols(),
+                'not_regex:/[\x00-\x1f\x7f]/',
+                Rule::notIn(['MaasimDemo!2026']),
+            ],
+        ], [
+            'DEMO_PASSWORD.not_in' => 'Use a private demonstration password instead of the old public password.',
+            'DEMO_PASSWORD.not_regex' => 'The demonstration password must not contain control characters.',
+        ])->validate();
+
+        return $data['DEMO_PASSWORD'];
+    }
+
+    private function activityRow(int $assetId, int $versionId, int $userId, string $action, string $description, CarbonInterface $when): array
     {
         $activity = AssetActivity::factory()->make([
             'asset_id' => $assetId,

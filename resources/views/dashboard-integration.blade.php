@@ -51,4 +51,5 @@
             </div>
         </aside>
     </div>
+    <x-workspace-guide/>
 </x-app-layout>

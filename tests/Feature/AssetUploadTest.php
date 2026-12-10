@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -177,6 +178,85 @@ class AssetUploadTest extends TestCase
         $this->assertDatabaseMissing('assets', ['id' => $created->id]);
         $this->assertDatabaseMissing('asset_versions', ['asset_id' => $created->id]);
         Storage::disk('local')->assertMissing($created->latestVersion->file_path);
+    }
+
+    public function test_revoking_a_project_assignment_during_file_storage_prevents_the_asset_from_being_created(): void
+    {
+        $disk = Storage::fake('local');
+        [$designer, $project] = $this->assignedProject();
+        $storage = Mockery::mock($disk);
+        $storage->shouldReceive('putFileAs')->once()->andReturnUsing(function (...$arguments) use ($disk, $project, $designer): string {
+            $path = $disk->putFileAs(...$arguments);
+            $project->designers()->detach($designer);
+
+            return $path;
+        });
+        Storage::set('local', $storage);
+
+        $this->actingAs($designer)->post('/assets', [
+            'project_id' => $project->id,
+            'title' => 'Revoked while uploading',
+            'file' => UploadedFile::fake()->image('slow-upload.png'),
+            'usage_rights' => 'Campaign permission.',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('assets', 0);
+        $this->assertDatabaseCount('asset_versions', 0);
+        $this->assertSame([], $disk->allFiles());
+    }
+
+    public function test_an_asset_uses_the_projects_current_client_if_the_project_moves_during_file_storage(): void
+    {
+        $disk = Storage::fake('local');
+        [$designer, $project] = $this->assignedProject();
+        $destination = Project::factory()->create();
+        $storage = Mockery::mock($disk);
+        $storage->shouldReceive('putFileAs')->once()->andReturnUsing(function (...$arguments) use ($disk, $project, $destination): string {
+            $path = $disk->putFileAs(...$arguments);
+            $project->update(['client_id' => $destination->client_id, 'brand_id' => $destination->brand_id]);
+
+            return $path;
+        });
+        Storage::set('local', $storage);
+
+        $this->actingAs($designer)->post('/assets', [
+            'project_id' => $project->id,
+            'title' => 'Project moved while uploading',
+            'file' => UploadedFile::fake()->image('slow-upload.png'),
+            'usage_rights' => 'Campaign permission.',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $asset = Asset::firstOrFail();
+        $this->assertSame($destination->client_id, $asset->client_id);
+        $this->assertSame($project->id, $asset->project_id);
+        $this->assertSame($destination->brand_id, $asset->project->brand_id);
+        $disk->assertExists($asset->latestVersion->file_path);
+    }
+
+    public function test_deactivating_a_designer_during_storage_cancels_the_new_asset_and_cleans_up_the_file(): void
+    {
+        $disk = Storage::fake('local');
+        [$designer, $project] = $this->assignedProject();
+        $storage = Mockery::mock($disk);
+        $storage->shouldReceive('putFileAs')->once()->andReturnUsing(function (...$arguments) use ($disk, $designer): string {
+            $path = $disk->putFileAs(...$arguments);
+            User::query()->whereKey($designer->id)->update(['is_active' => false]);
+
+            return $path;
+        });
+        Storage::set('local', $storage);
+
+        $this->actingAs($designer)->post('/assets', [
+            'project_id' => $project->id,
+            'title' => 'Deactivated during upload',
+            'file' => UploadedFile::fake()->image('cancelled.png'),
+            'usage_rights' => 'Campaign permission.',
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('assets', 0);
+        $this->assertDatabaseCount('asset_versions', 0);
+        $this->assertDatabaseCount('asset_activities', 0);
+        $this->assertSame([], $disk->allFiles());
     }
 
     /** @return array{User, Project} */

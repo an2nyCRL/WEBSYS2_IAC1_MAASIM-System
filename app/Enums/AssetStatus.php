@@ -13,9 +13,9 @@ enum AssetStatus: string
     {
         return match ($this) {
             self::Draft => 'Draft',
-            self::Pending => 'In Review',
+            self::Pending => 'Awaiting approval',
             self::Approved => 'Approved',
-            self::Rejected => 'Changes Requested',
+            self::Rejected => 'Changes requested',
         };
     }
 }
