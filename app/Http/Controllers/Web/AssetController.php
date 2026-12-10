@@ -71,12 +71,13 @@ class AssetController extends Controller
             $query->whereHas($versionRelation, function ($q) use ($type) {
                 match ($type) {
                     'image' => $q->where('mime_type', 'like', 'image/%'),
-                    'video' => $q->where('mime_type', 'like', 'video/%'),
+                    'video' => $q->where('file_type', 'video'),
                     'document' => $q->where('mime_type', 'application/pdf'),
+                    'mp4' => $q->whereIn('mime_type', ['video/mp4', 'application/mp4']),
                     default => $q->where('mime_type', match ($type) {
                         'jpg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp',
                         'gif' => 'image/gif', 'svg' => 'image/svg+xml', 'pdf' => 'application/pdf',
-                        'mp4' => 'video/mp4', 'mov' => 'video/quicktime',
+                        'mov' => 'video/quicktime',
                     }),
                 };
             });
@@ -93,7 +94,9 @@ class AssetController extends Controller
         $projects = Project::query()->visibleTo($user)
             ->when($user->isClientRep(), fn ($query) => $query->whereHas('assets', fn ($assetsQuery) => $assetsQuery->available()))
             ->orderBy('name')->get();
-        $tags = Tag::query()->orderBy('name')->get();
+        $tags = Tag::query()
+            ->when($user->isClientRep(), fn ($query) => $query->whereHas('assets', fn ($assetsQuery) => $assetsQuery->visibleTo($user)))
+            ->orderBy('name')->get();
 
         return view('assets.index', compact('assets', 'clients', 'brands', 'projects', 'tags'));
     }

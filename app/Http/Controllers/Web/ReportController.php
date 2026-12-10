@@ -58,14 +58,14 @@ class ReportController extends Controller
      */
     private function safeCell(string $value): string
     {
-        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+        return preg_match('/^[\t\r\n]|^[\s\x00-\x1f\x7f]*[=+\-@＝＋－＠]/u', $value) === 1 ? "'".$value : $value;
     }
 
     private function report(Request $request): array
     {
         Gate::authorize('view-reports');
         $data = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']]);
-        $from = isset($data['from']) ? Carbon::parse($data['from'])->startOfDay() : now()->subDays(90)->startOfDay();
+        $from = isset($data['from']) ? Carbon::parse($data['from'])->startOfDay() : now()->subDays(89)->startOfDay();
         $to = isset($data['to']) ? Carbon::parse($data['to'])->endOfDay() : now()->endOfDay();
         if ($to->lt($from)) {
             throw ValidationException::withMessages(['to' => 'The end date must be on or after the start date.']);

@@ -12,20 +12,24 @@ use App\Models\Tag;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class DemoSeederTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseMigrations;
 
     public function test_demo_has_consistent_relationships_real_private_files_and_working_accounts(): void
     {
         Storage::fake('local');
         $this->travelTo(now()->setDate(2026, 11, 10)->setTime(12, 0));
+        config(['demo.password' => 'PrivateDemo-Only!9347']);
 
         $this->seed(DatabaseSeeder::class);
 
@@ -55,7 +59,7 @@ class DemoSeederTest extends TestCase
 
         foreach (['admin', 'manager', 'designer', 'client', 'developer', 'pending'] as $account) {
             $user = User::where('email', $account.'@maasim.test')->firstOrFail();
-            $this->assertTrue(Hash::check('MaasimDemo!2026', $user->password));
+            $this->assertTrue(Hash::check('PrivateDemo-Only!9347', $user->password));
         }
 
         $manager = User::where('email', 'manager@maasim.test')->firstOrFail();
@@ -79,11 +83,55 @@ class DemoSeederTest extends TestCase
     public function test_seeder_does_not_overwrite_an_existing_database(): void
     {
         $owner = User::factory()->admin()->create(['name' => 'Existing Owner']);
+        $passwordHash = $owner->password;
+        config(['demo.password' => 'invalid']);
 
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(1, User::count());
         $this->assertSame('Existing Owner', $owner->fresh()->name);
+        $this->assertSame($passwordHash, $owner->fresh()->password);
         $this->assertSame(0, Asset::count());
+    }
+
+    public function test_random_demo_password_is_printed_once_only_after_the_database_commits(): void
+    {
+        Storage::fake('local');
+        config(['demo.password' => null]);
+        DB::beginTransaction();
+
+        Artisan::call('db:seed', ['--class' => DatabaseSeeder::class, '--force' => true]);
+
+        $this->assertStringNotContainsString('Demo account password:', Artisan::output());
+        DB::commit();
+        $output = Artisan::output();
+        $this->assertSame(1, substr_count($output, 'Demo account password:'));
+        $this->assertSame(1, preg_match('/Demo account password: ([^\r\n]+)/', $output, $matches));
+        $this->assertGreaterThanOrEqual(32, strlen($matches[1]));
+        $this->assertNotSame('MaasimDemo!2026', $matches[1]);
+        $admin = User::where('email', 'admin@maasim.test')->firstOrFail();
+        $this->assertTrue(Hash::check($matches[1], $admin->password));
+        $this->assertFalse(Hash::check('MaasimDemo!2026', $admin->password));
+        $this->assertStringContainsString('Secure or deactivate sample accounts before public access.', $output);
+    }
+
+    #[TestWith(['short'])]
+    #[TestWith(['MaasimDemo!2026'])]
+    #[TestWith(["StrongBut\0Invalid123!"])]
+    public function test_invalid_configured_demo_passwords_fail_before_creating_records_or_files(string $password): void
+    {
+        Storage::fake('local');
+        config(['demo.password' => $password]);
+
+        try {
+            $this->seed(DatabaseSeeder::class);
+            $this->fail('An invalid demonstration password was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('DEMO_PASSWORD', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('assets', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 }

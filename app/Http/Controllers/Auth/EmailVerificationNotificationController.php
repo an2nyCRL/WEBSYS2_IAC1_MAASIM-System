@@ -17,7 +17,13 @@ class EmailVerificationNotificationController extends Controller
             return redirect()->intended(route('dashboard', absolute: false));
         }
 
-        $request->user()->sendEmailVerificationNotification();
+        try {
+            $request->user()->sendEmailVerificationNotification();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors(['email' => 'We could not send the verification email right now. Please try again later or contact an administrator.']);
+        }
 
         return back()->with('status', 'verification-link-sent');
     }

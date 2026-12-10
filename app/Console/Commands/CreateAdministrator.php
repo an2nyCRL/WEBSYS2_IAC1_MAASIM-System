@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\Role;
 use App\Models\User;
+use App\Support\ValidPasswordInput;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -40,7 +41,7 @@ class CreateAdministrator extends Command
         $validator = Validator::make($data, [
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'password' => ['required', 'string', new ValidPasswordInput, 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
         ]);
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $message) {

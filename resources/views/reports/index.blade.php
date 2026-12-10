@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-page-heading title="Reports" description="Choose a period to see uploads, approvals, and downloads for the work you can access." eyebrow="Workspace activity">
+    <x-page-heading title="Reports" description="Choose a period to see uploads, file availability, and downloads for the work you can access." eyebrow="Workspace activity">
         <button form="report-filters" type="submit" formaction="{{ route('reports.export') }}" class="btn btn-secondary"><x-icon name="download"/>Export CSV</button>
     </x-page-heading>
 

@@ -47,6 +47,8 @@ class BrevoTransportTest extends TestCase
         $this->assertSame('POST', $capturedOptions['method']);
         $this->assertSame('https://api.brevo.com/v3/smtp/email', $capturedOptions['url']);
         $this->assertContains('api-key: test-api-key', $capturedOptions['options']['headers']);
+        $this->assertSame(10.0, $capturedOptions['options']['timeout']);
+        $this->assertSame(15.0, $capturedOptions['options']['max_duration']);
 
         $payload = json_decode($capturedOptions['options']['body'], true, flags: JSON_THROW_ON_ERROR);
 

@@ -8,7 +8,10 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -40,13 +43,34 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $emailChanged = DB::transaction(function () use ($request): bool {
+            $user = User::query()->lockForUpdate()->findOrFail($request->user()->id);
+            $data = $request->safe()->only(['name', 'email']);
+            $emailChanged = $user->email !== $data['email'];
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+            if ($emailChanged) {
+                Password::deleteToken($user);
+                $user->email_verified_at = null;
+                $user->remember_token = Str::random(60);
+                $user->tokens()->delete();
+
+                if (config('session.driver') === 'database') {
+                    DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                        ->where('user_id', $user->id)
+                        ->where('id', '!=', $request->session()->getId())
+                        ->delete();
+                }
+            }
+
+            $user->fill($data)->save();
+
+            return $emailChanged;
+        });
+        $request->user()->refresh();
+
+        if ($emailChanged) {
+            $request->session()->regenerate(true);
         }
-
-        $request->user()->save();
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
@@ -62,12 +86,21 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        abort_unless($this->canDeleteAccount($user), 403, 'This account has agency responsibilities or asset history. Ask an administrator to deactivate it instead.');
-        $user->tokens()->delete();
+        DB::transaction(function () use ($user): void {
+            $locked = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless($this->canDeleteAccount($locked), 403, 'This account has agency responsibilities or asset history. Ask an administrator to deactivate it instead.');
+            Password::deleteToken($locked);
+            $locked->tokens()->delete();
+
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))
+                    ->where('user_id', $locked->id)->delete();
+            }
+
+            $locked->delete();
+        });
 
         Auth::logout();
-
-        $user->delete();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

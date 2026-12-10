@@ -28,7 +28,7 @@ This project continues the group's existing Laravel, Breeze, Sanctum, Blade, and
 - Searchable asset library, private previews/downloads, approval queue, version history, activity history, and reports.
 - Validated image, PDF, and video uploads up to 50 MiB per file.
 - A Sanctum API with brand restrictions and token abilities.
-- Factories and batched demonstration data with 300 assets, 1,460 model records overall, and real sample files.
+- Factories and batched demonstration data with 1,000 assets, 4,288 model records overall, and real sample files.
 - PHPUnit tests for business rules and access boundaries.
 
 The downloadable package includes PHP dependencies in **vendor/** and compiled frontend assets in **public/build/**. Composer and Node are needed when rebuilding dependencies or frontend source, rather than for the initial run of the prepared package.
@@ -105,7 +105,7 @@ php artisan db:seed --force
 php serve.php
 ~~~
 
-The demo seed now creates 300 assets with batched SQL inserts and outputs progress as each batch is written. It still uses Laravel factories and relationship state generators, and it provides 1,460 records across the application models. A seed is only marked complete after its transaction commits. If you interrupted an earlier seed and Supabase shows zero users and clients, you can run the new seeder directly without rebuilding the tables. If the seed stops or reports an error, copy the terminal output before retrying.
+The demo seed creates 1,000 assets with batched SQL inserts and outputs progress as each batch is written. It uses Laravel factories and relationship state generators, and provides 4,288 records across the application models. A seed is only marked complete after its transaction commits. If you interrupted an earlier seed and Supabase shows zero users and clients, you can run the seeder directly without rebuilding the tables. If the seed stops or reports an error, copy the terminal output before retrying.
 
 **Do not run the seeder on top of a database containing your group's real accounts or work.** It deliberately skips databases that already contain users or clients.
 
@@ -163,9 +163,11 @@ Accounts with administrative responsibilities, client/project assignments, or up
 
 ## Demonstration accounts
 
-All six demonstration accounts use:
+A fresh demo database generates a strong random password for its sample accounts. The seeder prints it once, after the database transaction commits. Save it privately and use it with the accounts below. There is no fixed default password.
 
-**MaasimDemo!2026**
+To choose your own private password before the first seed, set **DEMO_PASSWORD** in your local **.env** and run **php artisan config:clear**. Use at least 12 characters with uppercase/lowercase letters, a number, and a symbol, up to 72 bytes. The previous public sample password is rejected. Never commit this value or paste it into a public terminal log.
+
+Seeding an existing database still skips all account changes. Installing this update does not change existing sample-account passwords. Change their passwords or deactivate unused sample accounts in **People & access** before making the site publicly accessible.
 
 | Email | Role | Main use |
 |---|---|---|
@@ -176,7 +178,7 @@ All six demonstration accounts use:
 | developer@maasim.test | API Developer | Tokens and API access for Northstar Studio |
 | pending@maasim.test | Pending | Demonstrates a newly registered account awaiting access |
 
-The demo account manager is assigned to **30 projects containing 90 assets**. The first client includes **Northstar Studio** and **Northstar Events**. The demonstration client representative and integration account are assigned only to Northstar Studio, which makes brand isolation easy to demonstrate.
+The demo account manager is assigned to **30 projects containing 300 assets**. The first client includes **Northstar Studio** and **Northstar Events**. The demonstration client representative and integration account are assigned only to Northstar Studio, which makes brand isolation easy to demonstrate.
 
 Use separate browser profiles or private windows when demonstrating different roles. For an actual deployment, create your own accounts and credentials.
 
@@ -190,15 +192,15 @@ The seeder creates:
 | Brands | 20 |
 | Users | 50 |
 | Projects | 100 |
-| Logical assets | 300 |
-| Image assets | 100 |
-| PDF assets | 100 |
-| Video assets | 100 |
-| Asset versions | 320 |
-| Asset activities | 620 |
+| Logical assets | 1,000 |
+| Image assets | 600 |
+| PDF assets | 200 |
+| Video assets | 200 |
+| Asset versions | 1,034 |
+| Asset activities | 2,034 |
 | Tags | 40 |
-| **Total model records** | **1,460** |
-| Asset-tag pivot links | 900 (additional relationship records) |
+| **Total model records** | **4,288** |
+| Asset-tag pivot links | 3,000 (additional relationship records) |
 
 Assets include drafts, pending submissions, approved files, rejected submissions, expired rights, and pending replacements with a previous approved version still published. PDF examples include both approved and rejected files across the brands, so the demo client can try a permitted PDF download immediately.
 
@@ -331,7 +333,7 @@ The API accepts a real Sanctum bearer token belonging to an active API Developer
 | Multiple roles and authorization | **app/Enums/Role.php**, **app/Policies/**, and Gates in **app/Providers/AppServiceProvider.php**; web/API actions enforce permission checks |
 | Complete authentication | Breeze controllers under **app/Http/Controllers/Auth/**, **app/Http/Requests/Auth/LoginRequest.php**, **routes/auth.php**, and active-account middleware |
 | Advanced relationships | **Asset::tags()** uses **asset_tag**; **Client::assets()** is a true Has-Many-Through through **Project** |
-| At least 1,000 seeded records | **database/seeders/DatabaseSeeder.php** and **database/factories/** use factories, relationship states, and batched inserts; the demo includes 1,460 model records (300 assets) |
+| At least 1,000 seeded records | **database/seeders/DatabaseSeeder.php** and **database/factories/** use factories, relationship states, and batched inserts; a fresh demo includes 4,288 model records (1,000 assets) |
 | File upload and download | **StoreAssetRequest**, **UploadVersionRequest**, **AssetWorkflow**, **Web/AssetController**, **Web/AssetVersionController**, and private Storage |
 | Token API | **routes/api.php**, **Api/AssetController**, **AssetResource**, **RequireIntegrationToken**, and Sanctum |
 | Unit and feature tests | **tests/Unit/** and **tests/Feature/** cover isolated helpers, authorization, uploads, workflow, API structures, and seeding |
@@ -384,7 +386,9 @@ The December 3 UI update was checked with PHP 8.4.27 and isolated SQLite databas
 
 The workspace now uses larger type, a consistent green palette, clearer forms, and role-specific overview panels. The asset library has grid/list views, active filter chips, and a separate **Ready to share** filter for the current published file. An asset can remain available while its newest version is under review.
 
-Project creation and team assignments are administrator tasks. Designers can save a draft without a reviewer, but submissions need an active project account manager. Approval counts and the queue use the latest pending version only. Reports count uploaded versions separately from new assets, so revisions appear under the person who uploaded them.
+Project creation and team assignments are administrator tasks. Project deletion is also administrator-only and requires typing the current project name; account managers can archive assets instead. Designers can save a draft without a reviewer, but submissions need an active project account manager. Approval counts and the queue use the latest pending version only. Reports count uploaded versions separately from new assets, so revisions appear under the person who uploaded them.
+
+Changing your profile email requires your current password. Password and email changes invalidate old reset links; email changes also revoke integration tokens and other database sessions. Password-reset and verification emails use **APP_URL**, so set it to the actual HTTPS address when hosting through Tailscale. Public account endpoints are rate limited, and password-recovery responses do not disclose whether an account exists.
 
 UI changes do not need a database reset or another seed. When updating an existing installation, keep your `.env` and `storage/` files, rebuild the frontend with `npm run build`, and clear compiled views with `php artisan view:clear`.
 

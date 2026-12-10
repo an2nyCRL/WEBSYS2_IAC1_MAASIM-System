@@ -182,6 +182,35 @@ class AssetApiTest extends TestCase
             ->assertJsonPath('meta.total', 1);
     }
 
+    public function test_search_matches_title_and_description_without_case_sensitivity_inside_the_permitted_brand(): void
+    {
+        $project = Project::factory()->create();
+        $titleMatch = Asset::factory()->for($project)->approved()->create([
+            'title' => 'Holiday Banner',
+            'description' => 'Campaign cover.',
+        ]);
+        $descriptionMatch = Asset::factory()->for($project)->approved()->create([
+            'title' => 'Product artwork',
+            'description' => 'HOLIDAY campaign launch.',
+        ]);
+        Asset::factory()->for($project)->approved()->create([
+            'title' => 'Summer artwork',
+            'description' => 'Print cover.',
+        ]);
+        Asset::factory()->approved()->create(['title' => 'Holiday private artwork']);
+        $developer = User::factory()->apiDeveloper()->create();
+        $developer->brands()->attach($project->brand);
+        $token = $developer->createToken('Search reader', ['assets:read']);
+
+        $this->withToken($token->plainTextToken)->getJson('/api/assets?q=hOlIdAy')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonFragment(['id' => $titleMatch->id, 'title' => 'Holiday Banner'])
+            ->assertJsonFragment(['id' => $descriptionMatch->id, 'title' => 'Product artwork'])
+            ->assertJsonMissing(['title' => 'Holiday private artwork']);
+    }
+
     #[DataProvider('invalidPageQueries')]
     public function test_invalid_page_filters_return_422(string $query): void
     {

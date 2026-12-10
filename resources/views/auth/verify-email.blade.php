@@ -7,6 +7,10 @@
         <div class="notice" role="status"><x-icon name="check" /><p>A new verification link has been sent to your email address.</p></div>
     @endif
 
+    @if($errors->has('email'))
+        <div class="notice notice-error" role="alert"><x-icon name="info" /><p>{{ $errors->first('email') }}</p></div>
+    @endif
+
     <form method="POST" action="{{ route('verification.send') }}">
         @csrf
         <button type="submit" class="btn btn-primary w-full">Resend verification email</button>

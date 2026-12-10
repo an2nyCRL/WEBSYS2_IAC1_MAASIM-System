@@ -25,14 +25,11 @@ class ProjectPolicy
 
     public function update(User $user, Project $project): bool
     {
-        return $user->is_active && $user->isAdmin()
-            && Project::query()->visibleTo($user)->whereKey($project->id)->exists();
+        return $user->is_active && $user->isAdmin();
     }
 
     public function delete(User $user, Project $project): bool
     {
-        return $user->is_active
-            && ($user->isAdmin() || $user->isAccountManager())
-            && Project::query()->visibleTo($user)->whereKey($project->id)->exists();
+        return $user->is_active && $user->isAdmin();
     }
 }

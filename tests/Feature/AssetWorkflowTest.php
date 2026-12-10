@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -37,6 +38,33 @@ class AssetWorkflowTest extends TestCase
         $this->assertSame(AssetStatus::Pending, $asset->latestVersion->status);
         $this->assertTrue($asset->isAvailable());
         Storage::disk('local')->assertExists($asset->latestVersion->file_path);
+    }
+
+    public function test_deactivating_a_designer_during_storage_cancels_the_revision_and_preserves_the_published_file(): void
+    {
+        $disk = Storage::fake('local');
+        $asset = Asset::factory()->approved()->create();
+        $current = $asset->currentVersion;
+        $disk->put($current->file_path, 'published-content');
+        $storage = Mockery::mock($disk);
+        $storage->shouldReceive('putFileAs')->once()->andReturnUsing(function (...$arguments) use ($disk, $asset): string {
+            $path = $disk->putFileAs(...$arguments);
+            User::query()->whereKey($asset->user_id)->update(['is_active' => false]);
+
+            return $path;
+        });
+        Storage::set('local', $storage);
+
+        $this->actingAs($asset->designer)->post('/assets/'.$asset->id.'/versions', [
+            'file' => UploadedFile::fake()->image('cancelled-revision.png'),
+            'usage_rights' => 'Campaign permission.',
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('asset_versions', 1);
+        $this->assertDatabaseCount('asset_activities', 0);
+        $this->assertSame($current->id, $asset->fresh()->current_version_id);
+        $this->assertSame([$current->file_path], $disk->allFiles());
+        $this->assertSame('published-content', $disk->get($current->file_path));
     }
 
     public function test_account_manager_approval_publishes_only_the_latest_revision(): void
@@ -121,6 +149,63 @@ class AssetWorkflowTest extends TestCase
 
         $this->assertSame(AssetStatus::Pending, $asset->latestVersion->fresh()->status);
         $this->assertNull($asset->fresh()->current_version_id);
+    }
+
+    #[DataProvider('unfinishedVersionStates')]
+    public function test_uploading_another_version_before_finishing_the_current_one_returns_useful_validation(AssetStatus $status): void
+    {
+        Storage::fake('local');
+        $asset = Asset::factory()->create(['status' => $status]);
+
+        $this->actingAs($asset->designer)->postJson('/assets/'.$asset->id.'/versions', [
+            'file' => UploadedFile::fake()->image('duplicate-revision.png'),
+            'usage_rights' => 'Web campaign.',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('file')
+            ->assertJsonPath('errors.file.0', 'Finish the current draft or review before uploading another version.');
+
+        $this->assertDatabaseCount('asset_versions', 1);
+        $this->assertDatabaseCount('asset_activities', 0);
+        $this->assertSame($status, $asset->latestVersion->fresh()->status);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public static function unfinishedVersionStates(): array
+    {
+        return [
+            'draft' => [AssetStatus::Draft],
+            'pending review' => [AssetStatus::Pending],
+        ];
+    }
+
+    public function test_submitting_a_stale_draft_form_explains_that_the_version_is_already_in_review(): void
+    {
+        $asset = Asset::factory()->pending()->create();
+
+        $this->actingAs($asset->designer)->postJson('/versions/'.$asset->latestVersion->id.'/submit')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('version')
+            ->assertJsonPath('errors.version.0', 'Only the latest draft can be submitted for review.');
+
+        $this->assertSame(AssetStatus::Pending, $asset->latestVersion->fresh()->status);
+        $this->assertDatabaseCount('asset_activities', 0);
+    }
+
+    public function test_another_designer_cannot_replace_a_file_in_a_shared_project(): void
+    {
+        Storage::fake('local');
+        $asset = Asset::factory()->approved()->create();
+        $designer = User::factory()->leadDesigner()->create();
+        $asset->project->designers()->attach($designer);
+
+        $this->actingAs($designer)->postJson('/assets/'.$asset->id.'/versions', [
+            'file' => UploadedFile::fake()->image('not-owned.png'),
+            'usage_rights' => 'Web campaign.',
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('asset_versions', 1);
+        $this->assertDatabaseCount('asset_activities', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_clients_cannot_approve_a_version(): void

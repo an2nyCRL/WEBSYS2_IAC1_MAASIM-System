@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Support\MediaStorage;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AssetResource;
 use App\Models\Asset;
 use App\Models\User;
+use App\Support\MediaStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -35,8 +34,8 @@ class AssetController extends Controller
 
         if (isset($data['q']) && $data['q'] !== '') {
             $query->where(function (Builder $assets) use ($data) {
-                $assets->where('title', 'like', '%'.$data['q'].'%')
-                    ->orWhere('description', 'like', '%'.$data['q'].'%');
+                $assets->whereLike('title', '%'.$data['q'].'%')
+                    ->orWhereLike('description', '%'.$data['q'].'%');
             });
         }
 

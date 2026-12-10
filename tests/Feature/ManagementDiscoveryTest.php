@@ -143,15 +143,40 @@ class ManagementDiscoveryTest extends TestCase
             ->assertDontSee('id="new-brand"', false);
     }
 
-    public function test_assigned_manager_can_find_the_existing_project_delete_action(): void
+    public function test_assigned_manager_can_open_the_library_without_project_management_actions(): void
     {
         $project = Project::factory()->create();
 
         $this->actingAs($project->accountManager)->get('/projects')
             ->assertOk()
-            ->assertSee('Delete project')
-            ->assertSee('This permanently removes the project and its assets.')
+            ->assertSee('Open library')
+            ->assertDontSee('Delete project')
             ->assertDontSee('Edit project');
+    }
+
+    public function test_admin_project_forms_expose_confirmation_and_explicit_designer_clearing(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $project = Project::factory()->create();
+
+        $response = $this->actingAs($admin)->get(route('projects.index'))->assertOk();
+
+        $xpath = $this->xpath($response->getContent());
+        $this->assertSame(1, $xpath->query('//form[@action="'.route('projects.destroy', $project).'"]//input[@name="confirm_name" and @required]')->length);
+        $this->assertSame(1, $xpath->query('//form[@action="'.route('projects.update', $project).'"]//input[@type="hidden" and @name="designer_ids"]')->length);
+    }
+
+    public function test_designers_can_find_remaining_projects_when_the_dashboard_list_is_limited(): void
+    {
+        $designer = User::factory()->leadDesigner()->create();
+        $brand = Brand::factory()->create();
+        Project::factory()->count(16)->for($brand)->hasAttached($designer, [], 'designers')->create();
+
+        $this->actingAs($designer)->get(route('dashboard'))->assertOk()
+            ->assertSee('Showing 15 of 16 projects')
+            ->assertSee('Find files in all projects');
+        $this->get(route('assets.index'))->assertOk()
+            ->assertViewHas('projects', fn ($projects) => $projects->count() === 16);
     }
 
     #[TestWith(['/projects?q[]=bad', 'q'])]

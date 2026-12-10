@@ -9,7 +9,7 @@
             <div class="panel-heading"><h2>What happens next</h2><x-icon name="users"/></div>
             <div class="panel-body form-stack">
                 <p>Give your administrator the email address you registered with: <strong class="break-anywhere">{{ $viewer->email }}</strong>.</p>
-                <p class="form-help">Once access is assigned, refresh this page to see your workspace. You can check your name and change your password while you wait.</p>
+                <p class="form-help">Once access is assigned, sign in again to open your workspace. You can check your name and change your password while you wait.</p>
                 <div><a href="{{ route('profile.edit') }}" class="btn btn-primary">Complete your profile</a></div>
             </div>
         </section>
@@ -74,7 +74,7 @@
                         @forelse($assignedProjects->take(4) as $project)
                             <x-workspace-project :project="$project"/>
                         @empty
-                            <div class="panel-body"><p class="form-help">No projects assigned yet. Ask an administrator to assign your account to a project before uploading or reviewing files.</p></div>
+                            <div class="panel-body"><p class="form-help">{{ $viewer->isAdmin() ? 'No projects yet. Create a client and brand, then add a project and assign its team.' : 'No projects assigned yet. Ask an administrator to assign your account to a project before uploading or reviewing files.' }}</p></div>
                         @endforelse
                         @if($assignedProjects->count() > 4)
                             <details class="disclosure assignment-more">
@@ -88,6 +88,10 @@
                 </div>
                 @can('manage-projects')
                     <div class="panel-footer"><a href="{{ route('projects.index') }}" class="text-link text-sm">View all projects</a>@if($assignedProjectCount > $assignedProjects->count())<span class="form-help ml-2">Showing {{ $assignedProjects->count() }} of {{ $assignedProjectCount }}</span>@endif</div>
+                @else
+                    @if($viewer->isLeadDesigner() && $assignedProjectCount > $assignedProjects->count())
+                        <div class="panel-footer"><a href="{{ route('assets.index') }}" class="text-link text-sm">Find files in all projects</a><span class="form-help ml-2">Showing {{ $assignedProjects->count() }} of {{ $assignedProjectCount }} projects</span></div>
+                    @endif
                 @endcan
             </section>
 

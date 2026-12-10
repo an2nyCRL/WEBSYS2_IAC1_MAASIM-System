@@ -103,6 +103,7 @@
                                                     </div>
                                                     <fieldset class="form-field">
                                                         <legend class="form-label mb-2">Assigned designers</legend>
+                                                        <input type="hidden" name="designer_ids" value="">
                                                         <div class="selection-list">
                                                             @forelse($designers as $designer)
                                                                 <label><input type="checkbox" name="designer_ids[]" value="{{ $designer->id }}" @checked($editingRecord ? in_array($designer->id, (array) old('designer_ids', [])) : $project->designers->contains('id', $designer->id))><span>{{ $designer->name }}</span></label>
@@ -120,13 +121,22 @@
                                             </details>
                                         @endcan
                                         @can('delete', $project)
-                                            <details class="inline-editor">
+                                            @php
+                                                $deletingRecord = old('_editing') === 'projects-delete-'.$project->id;
+                                            @endphp
+                                            <details class="inline-editor" @if($deletingRecord) open @endif>
                                                 <summary>More</summary>
-                                                <form method="POST" action="{{ route('projects.destroy', $project) }}" class="danger-zone" data-confirm="Delete {{ $project->name }} and all of its assets? This cannot be undone.">
+                                                <form method="POST" action="{{ route('projects.destroy', $project) }}" class="danger-zone">
                                                     @csrf
                                                     @method('DELETE')
+                                                    <input type="hidden" name="_editing" value="projects-delete-{{ $project->id }}">
                                                     <strong>Delete {{ $project->name }}?</strong>
                                                     <p class="form-help">This permanently removes the project and its assets. Download any files you need first.</p>
+                                                    <div class="form-field">
+                                                        <label for="delete-project-{{ $project->id }}" class="form-label">Type the project name to confirm</label>
+                                                        <input type="text" id="delete-project-{{ $project->id }}" name="confirm_name" value="{{ $deletingRecord ? old('confirm_name') : '' }}" required maxlength="180" autocomplete="off" aria-describedby="delete-project-{{ $project->id }}-error" @if($deletingRecord && $errors->has('confirm_name')) aria-invalid="true" @endif>
+                                                        <x-input-error id="delete-project-{{ $project->id }}-error" :messages="$deletingRecord ? $errors->get('confirm_name') : []" />
+                                                    </div>
                                                     <div class="form-actions">
                                                         <button type="submit" class="btn btn-danger btn-sm">Delete project</button>
                                                         <button type="button" class="btn btn-secondary btn-sm" data-close-panel>Cancel</button>
@@ -207,6 +217,7 @@
                             </div>
                             <fieldset class="form-field">
                                 <legend class="form-label mb-2">Assigned designers</legend>
+                                <input type="hidden" name="designer_ids" value="">
                                 <div class="selection-list">
                                     @forelse($designers as $designer)
                                         <label><input type="checkbox" name="designer_ids[]" value="{{ $designer->id }}" @checked(in_array($designer->id, (array) (old('_editing') ? [] : old('designer_ids', []))))><span>{{ $designer->name }}</span></label>
