@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Mail\Transports\BrevoTransport;
 use App\Models\Asset;
 use App\Models\AssetVersion;
 use App\Models\Brand;
@@ -16,6 +17,7 @@ use App\Policies\ProjectPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Mail::extend('brevo', fn (array $config) => new BrevoTransport(config('services.brevo.key')));
+
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(AssetVersion::class, AssetVersionPolicy::class);
         Gate::policy(Client::class, ClientPolicy::class);
