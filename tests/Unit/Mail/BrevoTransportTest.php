@@ -46,12 +46,15 @@ class BrevoTransportTest extends TestCase
 
         $this->assertSame('POST', $capturedOptions['method']);
         $this->assertSame('https://api.brevo.com/v3/smtp/email', $capturedOptions['url']);
-        $this->assertSame('test-api-key', $capturedOptions['options']['headers']['api-key']);
-        $this->assertSame('Password reset', $capturedOptions['options']['json']['subject']);
+        $this->assertContains('api-key: test-api-key', $capturedOptions['options']['headers']);
+
+        $payload = json_decode($capturedOptions['options']['body'], true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame('Password reset', $payload['subject']);
         $this->assertSame([
             ['email' => 'recipient@example.com', 'name' => 'Recipient'],
-        ], $capturedOptions['options']['json']['to']);
-        $this->assertSame('<p>Reset your password</p>', $capturedOptions['options']['json']['htmlContent']);
+        ], $payload['to']);
+        $this->assertSame('<p>Reset your password</p>', $payload['htmlContent']);
     }
 
     public function test_throws_when_brevo_rejects_the_request(): void
