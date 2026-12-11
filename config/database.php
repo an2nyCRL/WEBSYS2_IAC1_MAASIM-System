@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Str;
 use Pdo\Mysql;
+use Pdo\Pgsql;
 
 return [
 
@@ -99,8 +100,8 @@ return [
             'sslmode' => env('DB_SSLMODE', 'require'),
             'sslrootcert' => env('DB_SSLROOTCERT') ?: null,
             'options' => extension_loaded('pdo_pgsql') ? [
-    \Pdo\Pgsql::ATTR_DISABLE_PREPARES => env('DB_DISABLE_PREPARES', false),
-] : [],
+                Pgsql::ATTR_DISABLE_PREPARES => env('DB_DISABLE_PREPARES', false),
+            ] : [],
         ],
 
         'sqlsrv' => [
