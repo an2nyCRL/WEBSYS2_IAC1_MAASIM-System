@@ -32,6 +32,30 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (getenv('MAASIM_PROFILE') === '1' && ! app()->runningInConsole()) {
+    $start = defined('LARAVEL_START') ? LARAVEL_START : microtime(true);
+    $queries = 0;
+    $databaseTime = 0;
+
+    \Illuminate\Support\Facades\DB::listen(
+        function ($query) use (&$queries, &$databaseTime) {
+            $queries++;
+            $databaseTime += $query->time;
+        }
+    );
+
+    app()->terminating(
+        function () use ($start, &$queries, &$databaseTime) {
+            error_log(sprintf(
+                '[PERFORMANCE] %s | Queries: %d | Database: %.2fs | Total: %.2fs',
+                request()->route()?->getName() ?? 'unknown',
+                $queries,
+                $databaseTime / 1000,
+                microtime(true) - $start
+            ));
+        }
+    );
+}
         Mail::extend('brevo', fn (array $config) => new BrevoTransport(config('services.brevo.key')));
 
         ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.url'), '/').route('password.reset', [
